@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.pytest_cache/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+backup_stable.zip
+bot_ai_copy/
