@@ -27,6 +27,15 @@ STAT_POINTS_LIMIT = 5
 CAPTION_MAX_LEN = 1024
 BACKPACK_SOFT_LIMIT = 15
 
+COMBAT_REACTION_CAP = 5
+INFANTRY_STRENGTH_CAP = 6
+MECH_STRENGTH_CAP = 7
+CON_CAP = 6
+INT_CAP = 6
+SHOP_CHA_CAP = 4
+INFANTRY_KZ_CAP = 7
+UPGRADE_MAX_PER_ITEM = 2
+
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "bot_data.db"
 _CHAR_RNG = random.SystemRandom()
 
@@ -53,7 +62,7 @@ class InventoryItem:
     max_ammo: int = 0
     ammo_type: str = ""
     burst_cost: int = 3
-    auto_cost: int = 10
+    auto_cost: int = 6
     allow_single: bool = True
     allow_burst: bool = True
     allow_auto: bool = True
@@ -105,19 +114,25 @@ class InventoryItem:
             while len(rig_list) < rig_slots:
                 rig_list.append(None)
             rig_list = rig_list[:rig_slots]
+        slot_val = str(data.get("slot", ""))
         armor_def = str(data.get("armor_def", ""))
-        armor_kz = max(0, int(data.get("armor_kz", 0) or 0))
-        if armor_kz == 0 and armor_def:
-            armor_kz = parse_armor_kz(armor_def)
-        if "max_durability" in data:
-            max_dur = max(0, int(data.get("max_durability", 0) or 0))
-            dur = max(0, min(max_dur, int(data.get("durability", 0) or 0)))
-        elif armor_kz > 0:
-            max_dur = armor_kz * 3
-            dur = max_dur
-        else:
+        if slot_val == "clothing" or rig_slots > 0:
+            armor_kz = 0
             max_dur = 0
             dur = 0
+        else:
+            armor_kz = max(0, int(data.get("armor_kz", 0) or 0))
+            if armor_kz == 0 and armor_def:
+                armor_kz = parse_armor_kz(armor_def)
+            if "max_durability" in data:
+                max_dur = max(0, int(data.get("max_durability", 0) or 0))
+                dur = max(0, min(max_dur, int(data.get("durability", 0) or 0)))
+            elif armor_kz > 0:
+                max_dur = armor_kz * 3
+                dur = max_dur
+            else:
+                max_dur = 0
+                dur = 0
         return cls(
             name=str(data.get("name", "Предмет")),
             qty=max(1, int(data.get("qty", 1) or 1)),
@@ -133,7 +148,7 @@ class InventoryItem:
             max_ammo=max(0, int(data.get("max_ammo", 0) or 0)),
             ammo_type=str(data.get("ammo_type", "")),
             burst_cost=max(1, int(data.get("burst_cost", 3) or 3)),
-            auto_cost=max(1, int(data.get("auto_cost", 10) or 10)),
+            auto_cost=max(1, int(data.get("auto_cost", 6) or 6)),
             allow_single=bool(data.get("allow_single", True)),
             allow_burst=bool(data.get("allow_burst", True)),
             allow_auto=bool(data.get("allow_auto", True)),
@@ -298,6 +313,30 @@ SHOP_CATALOG: dict[str, tuple[tuple[str, str, InventoryItem], ...]] = {
             ),
         ),
         (
+            "wpn_cleaver",
+            "+1 | 1d8+1 | Тяж. ближ.",
+            InventoryItem(
+                name="Силовой тесак",
+                price=145,
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d8+1",
+                tags=("металл", "инструмент", "тяжёлое_холодное"),
+            ),
+        ),
+        (
+            "wpn_energy_blade",
+            "+1 | 1d10+1 | -2 КЗ",
+            InventoryItem(
+                name="Энергоклинок",
+                price=310,
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d10+1",
+                tags=("титан", "энергия", "тяжёлое_холодное"),
+            ),
+        ),
+        (
             "wpn_pistol",
             "+1 | 1d6+1 | 9x19 (12)",
             InventoryItem(
@@ -363,7 +402,7 @@ SHOP_CATALOG: dict[str, tuple[tuple[str, str, InventoryItem], ...]] = {
                 ammo=30,
                 max_ammo=30,
                 ammo_type="5.56",
-                auto_cost=8,
+                auto_cost=6,
                 allow_single=True,
                 allow_burst=True,
                 allow_auto=True,
@@ -495,6 +534,68 @@ SHOP_CATALOG: dict[str, tuple[tuple[str, str, InventoryItem], ...]] = {
                 damage_expr="2d6",
                 note="2d6 по 2 целям",
                 tags=("взрывчатка", "сталь"),
+            ),
+        ),
+        (
+            "deck_basic",
+            "RAM 4 | Взлом +0",
+            InventoryItem(
+                name="Кибердека «Спарк»",
+                price=180,
+                slot="deck",
+                attack_expr="+0",
+                rig_slots=4,
+                note="RAM 4 • Взлом +0",
+                tags=("электроника", "память"),
+            ),
+        ),
+        (
+            "deck_pro",
+            "RAM 6 | Взлом +2",
+            InventoryItem(
+                name="Кибердека «Фантом»",
+                price=420,
+                slot="deck",
+                attack_expr="+2",
+                rig_slots=6,
+                note="RAM 6 • Взлом +2",
+                tags=("электроника", "нейрочип", "титан"),
+            ),
+        ),
+        (
+            "drone_combat",
+            "Дрон (4 заряда | 1d20+2, -1 ПБ)",
+            InventoryItem(
+                name="Боевой дрон «Оса»",
+                price=280,
+                slot="drone",
+                rig_slots=4,
+                note="combat | 4 заряда • 1d20+2, -1 ПБ, 1-2 урон сквозь КЗ",
+                tags=("электроника", "металл", "оружейный_узел"),
+            ),
+        ),
+        (
+            "drone_scout",
+            "Дрон (4 заряда | +1 точность)",
+            InventoryItem(
+                name="Дрон-разведчик «Сова»",
+                price=240,
+                slot="drone",
+                rig_slots=4,
+                note="scout | 4 заряда • +1 точность по цели владельца",
+                tags=("электроника", "оптика", "металл"),
+            ),
+        ),
+        (
+            "drone_med",
+            "Дрон (2 заряда | +3 HP / снятие подавл.)",
+            InventoryItem(
+                name="Мед-дрон «Пчела»",
+                price=300,
+                slot="drone",
+                rig_slots=2,
+                note="med | 2 заряда • +3 HP или снятие Подавления",
+                tags=("электроника", "медицина", "пластик"),
             ),
         ),
     ),
@@ -708,7 +809,7 @@ def get_charisma_shop_rates(charisma: int) -> tuple[float, float]:
     Buy: 100% - 4% per CHA (108% at -2 .. 84% at +4).
     Sell: 55% + 3% per CHA (49% at -2 .. 67% at +4), strictly below buy to prevent arbitrage.
     """
-    cha = max(STAT_MIN, min(STAT_MAX, int(charisma)))
+    cha = max(STAT_MIN, min(SHOP_CHA_CAP, int(charisma)))
     buy_mult = round(1.0 - cha * 0.04, 2)
     sell_mult = round(0.55 + cha * 0.03, 2)
     return buy_mult, sell_mult
@@ -746,13 +847,20 @@ CRAFT_DIFFICULTIES: dict[str, int] = {
     "craft_plate": 13,
     "craft_helmet": 10,
     "craft_rig": 10,
+    "craft_deck": 13,
     "craft_knife": 7,
+    "craft_cleaver": 10,
     "craft_pipe_pistol": 10,
     "craft_shotgun": 15,
     "craft_ammo_9x19": 7,
     "craft_ammo_556": 10,
     "craft_ammo_762": 13,
     "craft_repair_kit": 10,
+    "craft_imp_neuro_coproc": 13,
+    "craft_imp_myomer_frame": 13,
+    "craft_imp_cyber_optics": 10,
+    "craft_imp_synapse_booster": 15,
+    "craft_imp_kevlar_mesh": 13,
 }
 
 
@@ -776,6 +884,7 @@ CRAFT_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("meds", "💊 Медицина и гранаты"),
     ("armor", "🛡 Броня и разгрузки"),
     ("weapons", "🔫 Оружие и патроны"),
+    ("implants", "🧬 Импланты"),
 )
 
 CRAFT_RECIPES: dict[
@@ -953,6 +1062,20 @@ CRAFT_RECIPES: dict[
                 tags=("ткань", "пластик"),
             ),
         ),
+        (
+            "craft_deck",
+            "Кибердека (RAM 5, +1)",
+            {"электроника": 3, "память": 1, "аккумулятор": 1},
+            InventoryItem(
+                name="Полевая кибердека",
+                price=290,
+                slot="deck",
+                attack_expr="+1",
+                rig_slots=5,
+                note="RAM 5 • Взлом +1",
+                tags=("электроника", "память"),
+            ),
+        ),
     ),
     "weapons": (
         (
@@ -966,6 +1089,19 @@ CRAFT_RECIPES: dict[
                 attack_expr="+1",
                 damage_expr="1d4+1",
                 tags=("сталь",),
+            ),
+        ),
+        (
+            "craft_cleaver",
+            "+1 | 1d8+1 | Тяж. ближ.",
+            {"металл": 3, "титан": 1, "инструмент": 1},
+            InventoryItem(
+                name="Силовой тесак",
+                price=145,
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d8+1",
+                tags=("металл", "инструмент", "тяжёлое_холодное"),
             ),
         ),
         (
@@ -1058,15 +1194,79 @@ CRAFT_RECIPES: dict[
             ),
         ),
     ),
+    "implants": (
+        (
+            "craft_imp_neuro_coproc",
+            "🧠 Нейро | +1 Интеллект (до +6), +1 max RAM, +1 к крафту",
+            {"электроника": 3, "медь": 2, "медицина": 2},
+            InventoryItem(
+                name="Нейро-сопроцессор",
+                price=220,
+                slot="implant",
+                note="🧠 Нейро | +1 Интеллект (до +6), +1 max RAM, +1 к крафту",
+                tags=("электроника", "медь", "медицина"),
+            ),
+        ),
+        (
+            "craft_imp_myomer_frame",
+            "🦴 Скелет | +1 Сила (до +6), без штрафов тяж. брони, +3 рюкзак",
+            {"титан": 2, "металл": 3, "медицина": 2, "крепёж": 2},
+            InventoryItem(
+                name="Миомерный каркас",
+                price=250,
+                slot="implant",
+                note="🦴 Скелет | +1 Сила (до +6), нет штрафов тяж. брони/двуруч., +3 рюкзак",
+                tags=("титан", "металл", "медицина"),
+            ),
+        ),
+        (
+            "craft_imp_cyber_optics",
+            "👁 Рефлексы | +1 к отриц. моду дистанции, -2 DC травм глаз",
+            {"оптика": 2, "электроника": 2, "медицина": 1},
+            InventoryItem(
+                name="Кибер-оптика",
+                price=200,
+                slot="implant",
+                note="👁 Рефлексы/Оптика | +1 к отриц. моду дистанции (не выше 0), -2 DC травм глаз",
+                tags=("оптика", "электроника", "медицина"),
+            ),
+        ),
+        (
+            "craft_imp_synapse_booster",
+            "👁 Рефлексы | +2 инициатива, +1 точность 1-й атаки раунда",
+            {"электроника": 3, "аккумулятор": 2, "медицина": 2, "оптика": 1},
+            InventoryItem(
+                name="Бустер синапсов",
+                price=280,
+                slot="implant",
+                note="👁 Рефлексы/Оптика | +2 инициатива, +1 к точности первой атаки каждого раунда",
+                tags=("электроника", "аккумулятор", "медицина"),
+            ),
+        ),
+        (
+            "craft_imp_kevlar_mesh",
+            "🛡 Подкожный | +1 КЗ тела (до КЗ 7), +2 max HP",
+            {"ткань": 3, "титан": 2, "медицина": 2},
+            InventoryItem(
+                name="Подкожная кевлар-сетка",
+                price=240,
+                slot="implant",
+                note="🛡 Подкожный слой | +1 КЗ тела (не головы, до КЗ 7), +2 max HP",
+                tags=("ткань", "титан", "медицина"),
+            ),
+        ),
+    ),
 }
 
 
 def get_item_material_units(it: InventoryItem) -> dict[str, int]:
     """Return per-unit crafting material yields for an InventoryItem (with aliases)."""
-    if not it.tags:
+    if not it.tags or it.slot == "bullets":
         return {}
     low_tags = {str(t).strip().lstrip("#").lower() for t in it.tags}
-    is_consumable_tag = bool(low_tags & {"еда", "вода", "спирт", "стимулятор"})
+    is_consumable_tag = bool(low_tags & {"еда", "вода", "спирт", "стимулятор"}) or (
+        it.slot in ("medkit", "stim") and "инструмент" not in low_tags
+    )
     if is_consumable_tag and it.slot not in ("weapon", "armor", "helmet") and "инструмент" not in low_tags:
         mult = 1
     else:
@@ -1175,6 +1375,22 @@ SHIP_MODULES: tuple[tuple[str, str, str, str, int, dict[str, int]], ...] = (
         {"электроника": 2, "аккумулятор": 2, "медь": 2},
     ),
     (
+        "bridge",
+        "Мос",
+        "🧭 Капитанский мостик",
+        "Головной отсек управления корветом и навигации",
+        150,
+        {"электроника": 2, "оптика": 1, "металл": 2},
+    ),
+    (
+        "hangar",
+        "Анг",
+        "🤖 Ангар",
+        "Отсек для хранения и обслуживания техники и мехов",
+        150,
+        {"металл": 4, "титан": 1, "электроника": 2},
+    ),
+    (
         "scanner",
         "Сен",
         "📡 Сенсорный отсек",
@@ -1182,8 +1398,17 @@ SHIP_MODULES: tuple[tuple[str, str, str, str, int, dict[str, int]], ...] = (
         150,
         {"оптика": 2, "электроника": 2, "титан": 1},
     ),
+    (
+        "palimpsest",
+        "Пал",
+        "📜 Палимпсест",
+        "Древний аномальный отсек корвета",
+        0,
+        {"транс_материя": 1},
+    ),
 )
 _SHIP_MOD_MAP = {m[0]: m for m in SHIP_MODULES}
+_SHIP_NON_BUILDABLE_MODS = {"bridge", "palimpsest"}
 
 
 def parse_ship_data(raw: str | dict[str, object] | None) -> dict[str, object]:
@@ -1205,16 +1430,20 @@ def parse_ship_data(raw: str | dict[str, object] | None) -> dict[str, object]:
     if isinstance(raw_slots, list):
         for entry in raw_slots[:SHIP_MAX_SLOTS]:
             if isinstance(entry, dict) and entry.get("key") in _SHIP_MOD_MAP:
-                slots.append(
-                    {
-                        "key": str(entry["key"]),
-                        "level": max(1, min(3, int(entry.get("level", 1) or 1))),
-                    }
-                )
+                slot_obj: dict[str, object] = {
+                    "key": str(entry["key"]),
+                    "level": max(1, min(3, int(entry.get("level", 1) or 1))),
+                }
+                if entry.get("broken"):
+                    slot_obj["broken"] = True
+                slots.append(slot_obj)
             else:
                 slots.append(None)
     while len(slots) < SHIP_MAX_SLOTS:
         slots.append(None)
+    # Slot 0 (head compartment) always holds the captain's bridge.
+    if not (isinstance(slots[0], dict) and slots[0].get("key") == "bridge"):
+        slots[0] = {"key": "bridge", "level": 1}
     return {"name": name, "hull_level": hull, "slots": slots}
 
 
@@ -1320,7 +1549,7 @@ def resolve_armor_hit(
         )
 
     if dmg < eff_kz:
-        loss = 1 if durability > 0 else 0
+        loss = 1 if (durability > 0 and dmg >= max(2, eff_kz // 2)) else 0
         new_dur = max(0, durability - loss)
         return ArmorHitResult(
             incoming_dmg=dmg,
@@ -1363,8 +1592,8 @@ def boost_burst_damage_expr(damage_expr: str) -> str:
 
 
 def boost_headshot_damage_expr(damage_expr: str) -> str:
-    """Add +3 precision damage bonus for aimed headshots (balanced vs burst/auto)."""
-    return apply_damage_bonus(damage_expr, 3)
+    """Add +1 precision damage bonus for aimed headshots (paired with -1 КЗ on infantry)."""
+    return apply_damage_bonus(damage_expr, 1)
 
 
 def apply_damage_bonus(damage_expr: str, bonus: int) -> str:
@@ -1451,6 +1680,8 @@ class Character:
     max_energy: int = 10
     active_effects: tuple[dict[str, object], ...] = ()
     injuries: dict[str, dict[str, object]] = field(default_factory=dict)
+    implants: tuple[str, ...] = ()
+    mech_data: dict[str, object] = field(default_factory=lambda: parse_mech_data(None))
 
     def get_bucket_items(self, bucket: str) -> tuple[InventoryItem, ...]:
         if bucket == "stash":
@@ -1472,13 +1703,425 @@ def calc_base_hp(constitution: int) -> int:
     return max(8, 16 + constitution * 2)
 
 
+def calc_base_max_energy(constitution: int) -> int:
+    return max(6, DEFAULT_MAX_ENERGY + constitution)
+
+
 def calc_evasion(reaction: int) -> int:
-    return 10 + reaction
+    return 10 + min(COMBAT_REACTION_CAP, reaction)
 
 
 def get_backpack_soft_limit(char: Character) -> int:
-    """Return backpack soft capacity scaled by Strength."""
-    return max(10, BACKPACK_SOFT_LIMIT + char.stats.get("Сила", 0) * 2)
+    """Return backpack soft capacity scaled by Strength and Myomer implant."""
+    imp = get_implant_totals(char.implants)
+    eff_str = min(INFANTRY_STRENGTH_CAP, char.stats.get("Сила", 0) + imp["str"])
+    return max(10, BACKPACK_SOFT_LIMIT + eff_str * 2 + imp["backpack"])
+
+
+# ── Cyberdecks, Hacking Scripts, Implants, Mechs, Companion Drones (v2.2) ────
+
+# key -> (title, ram_cost, min_dist, max_dist, sl_mod, needs_tech, description)
+HACK_SCRIPTS: dict[str, tuple[str, int, int, int, int, bool, str]] = {
+    "short_circuit": (
+        "⚡ Замыкание",
+        2,
+        0,
+        3,
+        0,
+        True,
+        "2d4 (техника) / 1d4+1 (киборг) сквозь КЗ + снятие 1 баффа",
+    ),
+    "optic_jam": (
+        "👁 Сбой оптики",
+        1,
+        0,
+        4,
+        0,
+        False,
+        "Подавление (-2 атк), срыв укрытия и пассивок уклонения",
+    ),
+    "ping_vuln": (
+        "📡 Пинг-уязвимость",
+        2,
+        0,
+        4,
+        0,
+        False,
+        "-2 уклонения и -1 КЗ цели до след. хода хакера",
+    ),
+    "hijack": (
+        "🤖 Перехват",
+        3,
+        0,
+        2,
+        2,
+        True,
+        "Дрон/турель пропускает ход и бьёт союзника (1 раз на цель)",
+    ),
+}
+
+IMPLANT_ZONES: dict[str, str] = {
+    "neuro": "🧠 Нейро",
+    "skeleton": "🦴 Скелет",
+    "reflex": "👁 Рефлексы/Оптика",
+    "subdermal": "🛡 Подкожный слой",
+}
+
+# key -> (name, zone_key, base_price, description, bonuses_dict)
+IMPLANTS_CATALOG: dict[str, tuple[str, str, int, str, dict[str, int]]] = {
+    "neuro_coproc": (
+        "Нейро-сопроцессор",
+        "neuro",
+        380,
+        "+1 Интеллект (до +6), +1 max RAM, +1 к крафту",
+        {"int": 1, "ram": 1, "craft": 1},
+    ),
+    "myomer_frame": (
+        "Миомерный каркас",
+        "skeleton",
+        420,
+        "+1 Сила (до +6), нет штрафов тяж. брони/двуруч., +3 рюкзак",
+        {"str": 1, "no_heavy_pen": 1, "backpack": 3},
+    ),
+    "cyber_optics": (
+        "Кибер-оптика",
+        "reflex",
+        340,
+        "+1 к отриц. моду дистанции (не выше 0), -2 DC травм глаз",
+        {"dist_fix": 1, "eye_prot": 2},
+    ),
+    "synapse_booster": (
+        "Бустер синапсов",
+        "reflex",
+        480,
+        "+2 инициатива, +1 к точности первой атаки каждого раунда",
+        {"init": 2, "first_atk": 1},
+    ),
+    "kevlar_mesh": (
+        "Подкожная кевлар-сетка",
+        "subdermal",
+        400,
+        "+1 КЗ тела (не головы, до КЗ 7), +2 max HP",
+        {"body_kz": 1, "hp": 2},
+    ),
+}
+
+
+def parse_implants(raw: object) -> tuple[str, ...]:
+    if not raw:
+        return ()
+    data = raw
+    if isinstance(raw, str):
+        try:
+            data = json.loads(raw)
+        except (ValueError, TypeError, json.JSONDecodeError):
+            return ()
+    if not isinstance(data, (list, tuple)):
+        return ()
+    out: list[str] = []
+    seen_zones: set[str] = set()
+    for k in data:
+        ks = str(k)
+        if ks in IMPLANTS_CATALOG and ks not in out:
+            zone = IMPLANTS_CATALOG[ks][1]
+            if zone not in seen_zones:
+                seen_zones.add(zone)
+                out.append(ks)
+    return tuple(out)
+
+
+def get_implant_slots_limit(constitution: int) -> int:
+    if constitution >= 4:
+        return 4
+    if constitution >= 2:
+        return 3
+    return 2
+
+
+def get_implant_totals(implants: tuple[str, ...] | list[str] | None) -> dict[str, int]:
+    totals = {
+        "int": 0,
+        "str": 0,
+        "ram": 0,
+        "craft": 0,
+        "no_heavy_pen": 0,
+        "backpack": 0,
+        "dist_fix": 0,
+        "eye_prot": 0,
+        "init": 0,
+        "first_atk": 0,
+        "body_kz": 0,
+        "hp": 0,
+        "count": 0,
+    }
+    if not implants:
+        return totals
+    for k in implants:
+        meta = IMPLANTS_CATALOG.get(str(k))
+        if not meta:
+            continue
+        totals["count"] += 1
+        for bk, bv in meta[4].items():
+            if bk in totals:
+                totals[bk] += int(bv)
+    return totals
+
+
+def calc_implant_surgeon_price(base_price: int, charisma: int, installed_count: int) -> int:
+    shop_price = calc_shop_buy_price(base_price, charisma)
+    return max(1, round(shop_price * (1.0 + 0.10 * max(0, installed_count))))
+
+
+def get_ship_medbay_level(char: Character) -> int:
+    """Return the highest installed Medbay module level on the character's ship (0 if absent)."""
+    if not char.has_ship:
+        return 0
+    ship = parse_ship_data(char.ship_data)
+    return max(
+        (int(s.get("level", 1)) for s in ship["slots"] if isinstance(s, dict) and s.get("key") == "medbay"),  # type: ignore[union-attr]
+        default=0,
+    )
+
+
+def get_implant_key_from_item(it: InventoryItem) -> str | None:
+    """Return IMPLANTS_CATALOG key matching an InventoryItem (slot=='implant' and matching name)."""
+    if it.slot != "implant":
+        return None
+    low_name = it.name.strip().lower()
+    for imp_key, meta in IMPLANTS_CATALOG.items():
+        if meta[0].strip().lower() == low_name:
+            return imp_key
+    return None
+
+
+def get_equipped_cyberdeck(char: Character) -> tuple[InventoryItem | None, int, int]:
+    """Return (deck_item, max_ram, deck_bonus) factoring in Neuro-coprocessor implant."""
+    decks = [it for it in char.equipment_items if it.slot == "deck"]
+    if not decks:
+        return None, 0, 0
+    deck = max(decks, key=lambda d: d.rig_slots)
+    imp = get_implant_totals(char.implants)
+    max_ram = max(1, deck.rig_slots) + imp["ram"]
+    bonus = _extract_simple_weapon_bonus(deck.attack_expr) or 0
+    return deck, max_ram, bonus
+
+
+def get_equipped_drone(char: Character) -> tuple[InventoryItem | None, str, int]:
+    """Return (drone_item, drone_kind ('combat'|'scout'|'med'|''), max_charges)."""
+    drones = [it for it in char.equipment_items if it.slot == "drone"]
+    if not drones:
+        return None, "", 0
+    drone = drones[0]
+    low = (drone.name + " " + drone.note).lower()
+    if "мед" in low or "med" in low or "пчела" in low:
+        kind = "med"
+        default_ch = 2
+    elif "развед" in low or "scout" in low or "сова" in low:
+        kind = "scout"
+        default_ch = 4
+    else:
+        kind = "combat"
+        default_ch = 4
+    charges = max(1, drone.rig_slots or default_ch)
+    return drone, kind, charges
+
+
+MECH_SLOTS: tuple[tuple[str, str], ...] = (
+    ("chassis", "🛡 Корпус"),
+    ("actuators", "🦾 Приводы"),
+    ("weapons", "🔫 Вооружение"),
+    ("systems", "📡 Системы"),
+)
+
+# key -> (slot_key, title, mech_class, base_price, stats_dict, description)
+MECH_MODULES: dict[str, tuple[str, str, str, int, dict[str, object], str]] = {
+    "ch_exo": (
+        "chassis",
+        "Экзо-рама МК-1",
+        "exo",
+        320,
+        {"hp": 16, "kz": 5, "pb": 18},
+        "Экзоскелет: 16 HP, КЗ 5, ПБ 18 (везде, включая здания)",
+    ),
+    "ch_suit": (
+        "chassis",
+        "Боевой скафандр «Бастион»",
+        "suit",
+        580,
+        {"hp": 25, "kz": 6, "pb": 24},
+        "Боевой костюм: 25 HP, КЗ 6, ПБ 24",
+    ),
+    "ch_mech": (
+        "chassis",
+        "Шасси Лёгкого меха «Рысь»",
+        "light_mech",
+        950,
+        {"hp": 36, "kz": 7, "pb": 34},
+        "Лёгкий мех: 36 HP, КЗ 7, ПБ 34 (без укрытия)",
+    ),
+    "act_std": (
+        "actuators",
+        "Сервоприводы «Стандарт»",
+        "",
+        220,
+        {"str": 3, "rea": 2},
+        "Сила +3, Реакция +2 (в мехе)",
+    ),
+    "act_agi": (
+        "actuators",
+        "Гиро-приводы «Рысь»",
+        "",
+        360,
+        {"str": 2, "rea": 4},
+        "Сила +2, Реакция +4 (в мехе)",
+    ),
+    "act_heavy": (
+        "actuators",
+        "Гидро-приводы «Молот»",
+        "",
+        400,
+        {"str": 5, "rea": 2, "hp_bonus": 4, "pb_bonus": 4},
+        "Сила +5, Реакция +2, +4 HP и +4 ПБ (усиленный каркас)",
+    ),
+    "mw_autocannon": (
+        "weapons",
+        "Бортовая автопушка 7.62",
+        "",
+        380,
+        {"damage": "1d10+1", "atk": 1, "ammo": 18, "mode": "burst_auto"},
+        "1d10+1 (+1 атк), burst (-3)/auto (-6), 18 пат. (перезарядка 1 ход)",
+    ),
+    "mw_emitter": (
+        "weapons",
+        "Бортовой энергоизлучатель",
+        "",
+        420,
+        {"damage": "2d6+2", "atk": 2, "ammo": 6, "mode": "single", "ignore_kz": 2},
+        "2d6+2 (+2 атк, игнор 2 КЗ), 6 зарядов батареи, перезарядка за 1 ход",
+    ),
+    "ms_seal": (
+        "systems",
+        "Бронегерметизация",
+        "",
+        180,
+        {"pb_bonus": 6, "kz_bonus": 1},
+        "+6 ПБ, +1 КЗ (до КЗ 8)",
+    ),
+    "ms_antiemp": (
+        "systems",
+        "Анти-ЭМИ экран",
+        "",
+        260,
+        {"anti_emp": 1, "hack_sl": 2},
+        "+2 СЛ от взлома и -50% урона ЭМИ по меху",
+    ),
+    "ms_sensors": (
+        "systems",
+        "Тактические сенсоры",
+        "",
+        240,
+        {"atk": 1, "init": 1},
+        "+1 точность и +1 инициатива в мехе",
+    ),
+}
+
+
+def parse_mech_data(raw: object) -> dict[str, object]:
+    data: dict[str, object] = {}
+    if isinstance(raw, dict):
+        data = raw
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                data = parsed
+        except (ValueError, TypeError, json.JSONDecodeError):
+            data = {}
+    chassis = str(data.get("chassis") or "")
+    if chassis not in MECH_MODULES or MECH_MODULES[chassis][0] != "chassis":
+        chassis = ""
+    actuators = str(data.get("actuators") or "")
+    if actuators not in MECH_MODULES or MECH_MODULES[actuators][0] != "actuators":
+        actuators = ""
+    weapons = str(data.get("weapons") or "")
+    if weapons not in MECH_MODULES or MECH_MODULES[weapons][0] != "weapons":
+        weapons = ""
+    systems = str(data.get("systems") or "")
+    if systems not in MECH_MODULES or MECH_MODULES[systems][0] != "systems":
+        systems = ""
+    hp = max(0, int(data.get("hp", 0) or 0))
+    pb = max(0, int(data.get("pb", 0) or 0))
+    name = str(data.get("name") or "Боевой мех").strip() or "Боевой мех"
+    return {
+        "name": name,
+        "chassis": chassis,
+        "actuators": actuators,
+        "weapons": weapons,
+        "systems": systems,
+        "hp": hp,
+        "pb": pb,
+    }
+
+
+def get_mech_effective_stats(char: Character, mech_raw: dict[str, object] | None = None) -> dict[str, object] | None:
+    mech = parse_mech_data(mech_raw if mech_raw is not None else char.mech_data)
+    ch_key = str(mech["chassis"])
+    if not ch_key:
+        return None
+    ch_meta = MECH_MODULES[ch_key]
+    m_class = ch_meta[2]  # 'exo' | 'suit' | 'light_mech'
+    ch_stats = ch_meta[4]
+    max_hp = int(ch_stats["hp"])
+    base_kz = int(ch_stats["kz"])
+    max_pb = int(ch_stats["pb"])
+
+    imp = get_implant_totals(char.implants)
+    pilot_str = min(INFANTRY_STRENGTH_CAP, char.stats.get("Сила", 0) + imp["str"])
+    pilot_rea = min(COMBAT_REACTION_CAP, char.stats.get("Реакция", 0))
+
+    act_key = str(mech["actuators"])
+    has_act = m_class != "exo" and act_key in MECH_MODULES
+    act_stats = MECH_MODULES[act_key][4] if has_act else {"str": pilot_str, "rea": pilot_rea}
+    sys_key = str(mech["systems"])
+    if m_class == "exo" and sys_key == "ms_seal":
+        sys_key = ""
+    sys_stats = MECH_MODULES[sys_key][4] if sys_key in MECH_MODULES else {}
+    wpn_key = "" if m_class == "exo" else str(mech["weapons"])
+
+    if m_class != "exo":
+        max_hp += int(act_stats.get("hp_bonus", 0))
+        max_pb += int(act_stats.get("pb_bonus", 0))
+    max_pb += int(sys_stats.get("pb_bonus", 0))
+    kz = min(8, base_kz + int(sys_stats.get("kz_bonus", 0)))
+
+    mod_str = int(act_stats.get("str", pilot_str))
+    mod_rea = int(act_stats.get("rea", pilot_rea))
+    if m_class == "exo":
+        eff_str = max(pilot_str, min(3, pilot_str + 3))
+        eff_rea = pilot_rea
+    else:
+        eff_str = min(MECH_STRENGTH_CAP, max(pilot_str, mod_str))
+        if act_key == "act_agi":
+            eff_rea = min(COMBAT_REACTION_CAP, max(pilot_rea + 1, min(mod_rea, pilot_rea + 2)))
+        else:
+            eff_rea = min(COMBAT_REACTION_CAP, min(mod_rea, pilot_rea + 2))
+
+    return {
+        "name": str(mech["name"]),
+        "mech_class": m_class,
+        "hp": min(max_hp, int(mech["hp"])),
+        "max_hp": max_hp,
+        "kz": kz,
+        "pb": min(max_pb, int(mech["pb"])),
+        "max_pb": max_pb,
+        "str": eff_str,
+        "rea": eff_rea,
+        "weapon_key": wpn_key,
+        "anti_emp": int(sys_stats.get("anti_emp", 0)),
+        "hack_sl": int(sys_stats.get("hack_sl", 0)),
+        "atk_bonus": int(sys_stats.get("atk", 0)),
+        "init_bonus": int(sys_stats.get("init", 0)),
+    }
 
 
 DEFAULT_MAX_ENERGY = 10
@@ -1596,9 +2239,17 @@ def get_effective_charisma(char: Character) -> int:
 
 
 def get_effective_intellect(char: Character) -> int:
-    """Return character's Intellect including injury penalties."""
+    """Return character's Intellect including implants (capped at +6) and injury penalties."""
     inj = get_injury_debuffs(char.injuries)
-    return char.stats.get("Интеллект", 0) + inj.int_pen
+    imp = get_implant_totals(char.implants)
+    base_int = min(INT_CAP, char.stats.get("Интеллект", 0) + imp["int"])
+    return base_int + inj.int_pen
+
+
+def get_effective_strength(char: Character) -> int:
+    """Return character's Strength including implants (capped at +6)."""
+    imp = get_implant_totals(char.implants)
+    return min(INFANTRY_STRENGTH_CAP, char.stats.get("Сила", 0) + imp["str"])
 
 
 # ── Body-part & organ injury system (16 sub-locations across 4 zones) ──────────
@@ -1679,8 +2330,8 @@ INJURY_PARTS: dict[str, tuple[str, str, str, str, str]] = {
         "legs",
         "🦿",
         "Колено",
-        "укрытие +2 (вм. +3), -1 иниц",
-        "укрытие +1 (вм. +3), -2 укл",
+        "укрытие +1 (вм. +2), -1 иниц",
+        "укрытие 0 (вм. +2), -2 укл",
     ),
     "shin": (
         "legs",
@@ -1732,10 +2383,13 @@ SURGEON_HEAL_PRICES: dict[int, int] = {
 }
 
 
-def calc_injury_heal_price(severity: int, charisma: int) -> int:
-    """Compute credits cost to cure an injury at the shop surgeon."""
+def calc_injury_heal_price(severity: int, charisma: int, implant_count: int = 0) -> int:
+    """Compute credits cost to cure an injury at the shop surgeon (+10% per installed implant)."""
     base = SURGEON_HEAL_PRICES.get(2 if severity >= 2 else 1, 70)
-    return calc_shop_buy_price(base, charisma)
+    price = calc_shop_buy_price(base, charisma)
+    if implant_count > 0:
+        price = max(1, round(price * (1.0 + 0.10 * implant_count)))
+    return price
 
 
 def parse_injuries(raw: object) -> dict[str, dict[str, object]]:
@@ -2015,32 +2669,128 @@ def get_effective_max_energy(char: Character) -> int:
     return max(5, char.max_energy - inj.max_energy_pen)
 
 
+_CLOTHING_MOD_KW = (
+    r"иниц[а-яё]*|поиск[а-яё]*\s+лут[а-яё]*|лут[а-яё]*|удач[а-яё]*|"
+    r"уклон[а-яё]*|укл\b|атак[а-яё]*|точн[а-яё]*|init\w*|loot\w*|eva\w*|atk\w*"
+)
+_CLOTHING_MOD_RE = re.compile(
+    rf"(?:(?P<val1>[+-]\s*\d+)\s*(?:к\s+)?(?P<kw1>{_CLOTHING_MOD_KW})"
+    rf"|(?P<kw2>{_CLOTHING_MOD_KW})\s*:?\s*(?P<val2>[+-]\s*\d+))",
+    re.IGNORECASE,
+)
+
+
+def parse_clothing_modifiers(text: str) -> dict[str, int]:
+    """Parse stat modifiers like '+1 к инициативе', '+1 к поиску лута' from clothing text."""
+    totals = {"init": 0, "loot": 0, "eva": 0, "atk": 0}
+    if not text:
+        return totals
+    for m in _CLOTHING_MOD_RE.finditer(text):
+        raw_val = m.group("val1") or m.group("val2") or ""
+        kw = (m.group("kw1") or m.group("kw2") or "").lower()
+        try:
+            val = int(raw_val.replace(" ", ""))
+        except ValueError:
+            continue
+        if kw.startswith(("иниц", "init")):
+            totals["init"] += val
+        elif kw.startswith(("поиск", "лут", "удач", "loot")):
+            totals["loot"] += val
+        elif kw.startswith(("укл", "eva")):
+            totals["eva"] += val
+        elif kw.startswith(("атак", "точн", "atk")):
+            totals["atk"] += val
+    return totals
+
+
+def get_clothing_modifiers(char: Character) -> dict[str, int]:
+    """Return summed combat/loot modifiers from all equipped clothing items."""
+    totals = {"init": 0, "loot": 0, "eva": 0, "atk": 0}
+    for it in char.equipment_items:
+        if it.slot != "clothing":
+            continue
+        combined = f"{it.armor_def} {it.note}".strip()
+        if not combined:
+            continue
+        mods = parse_clothing_modifiers(combined)
+        for k in totals:
+            totals[k] += mods[k]
+    return totals
+
+
 def has_heavy_armor_equipped(char: Character) -> bool:
     return any(
-        (it.slot == "armor" or (it.slot != "helmet" and it.armor_kz > 0))
+        (it.slot == "armor" or (it.slot not in ("helmet", "clothing") and it.rig_slots <= 0 and it.armor_kz > 0))
         and it.armor_kz >= 4
         for it in char.equipment_items
     )
 
 
 def get_effective_evasion(char: Character) -> int:
-    """Return character's evasion including energy, active effects, Strength penalty in heavy armor, and injury debuffs."""
+    """Return character's evasion including energy, active effects, clothing bonuses, Strength penalty in heavy armor, and injury debuffs."""
     eff_max_e = get_effective_max_energy(char)
     _, _, en_eva_pen, _ = get_energy_debuffs(min(char.energy, eff_max_e), eff_max_e)
     _, eff_eva, _, _ = get_active_effects_totals(char)
+    cloth = get_clothing_modifiers(char)
     inj = get_injury_debuffs(char.injuries)
     heavy_equipped = has_heavy_armor_equipped(char)
     heavy_pen = inj.heavy_armor_eva_pen if heavy_equipped else 0
+    imp = get_implant_totals(char.implants)
+    eff_str = min(INFANTRY_STRENGTH_CAP, char.stats.get("Сила", 0) + imp["str"])
     str_heavy_pen = (
         -1
-        if char.stats.get("Сила", 0) < 0
+        if (not imp["no_heavy_pen"])
+        and eff_str < 0
         and any(
-            (it.slot == "armor" or (it.slot != "helmet" and it.armor_kz > 0)) and it.armor_kz >= 6
+            (it.slot == "armor" or (it.slot not in ("helmet", "clothing") and it.rig_slots <= 0 and it.armor_kz > 0))
+            and it.armor_kz >= 6
             for it in char.equipment_items
         )
         else 0
     )
-    return calc_evasion(char.stats.get("Реакция", 0)) + en_eva_pen + eff_eva + inj.eva_pen + heavy_pen + str_heavy_pen
+    return calc_evasion(min(COMBAT_REACTION_CAP, char.stats.get("Реакция", 0))) + en_eva_pen + eff_eva + cloth["eva"] + inj.eva_pen + heavy_pen + str_heavy_pen
+
+
+_HEAVY_MELEE_KEYWORDS: tuple[str, ...] = (
+    "тесак",
+    "энергоклинок",
+    "монокатан",
+    "катана",
+    "кувалд",
+    "молот",
+    "топор",
+    "алебард",
+)
+
+
+def is_heavy_melee_weapon(weapon: InventoryItem | None) -> bool:
+    if weapon is None or weapon.max_ammo > 0:
+        return False
+    low_tags = {str(t).strip().lstrip("#").lower() for t in weapon.tags}
+    if "тяжёлое_холодное" in low_tags or "тяжелое_холодное" in low_tags:
+        return True
+    low = weapon.name.lower()
+    return any(kw in low for kw in _HEAVY_MELEE_KEYWORDS)
+
+
+def is_lmg_weapon(weapon: InventoryItem | None) -> bool:
+    if weapon is None or weapon.max_ammo <= 0:
+        return False
+    return weapon.ammo_type.strip().lower() == "7.62" or "пулем" in weapon.name.lower()
+
+
+def is_shotgun_weapon(weapon: InventoryItem | None) -> bool:
+    if weapon is None or weapon.max_ammo <= 0:
+        return False
+    return weapon.ammo_type.strip().lower() == "12к" or any(
+        kw in weapon.name.lower() for kw in ("дробовик", "ружь", "обрез")
+    )
+
+
+def is_sniper_weapon(weapon: InventoryItem | None) -> bool:
+    if weapon is None or weapon.max_ammo <= 0:
+        return False
+    return weapon.ammo_type.strip().lower() == ".308" or "снайпер" in weapon.name.lower()
 
 
 _TWO_HANDED_KEYWORDS: tuple[str, ...] = (
@@ -2128,16 +2878,22 @@ def _armor_protects_injury_part(equipment_items: tuple[InventoryItem, ...], part
         return True
     if part_key in ("lungs", "ribs", "abdomen", "lower_back", "shoulder") and has_body:
         return True
-    all_names = " ".join(it.name.lower() for it in equipment_items)
-    all_tags = {t.strip().lstrip("#").lower() for it in equipment_items for t in it.tags}
-    if zone == "arms" and (("перчат" in all_names or "наруч" in all_names or "щитк" in all_names) or bool(all_tags & {"перчатки", "щитки"})):
+    armored_items = [
+        it
+        for it in equipment_items
+        if effective_armor_kz(it.armor_kz, it.durability, it.max_durability) > 0
+    ]
+    armored_names = " ".join(it.name.lower() for it in armored_items)
+    armored_tags = {t.strip().lstrip("#").lower() for it in armored_items for t in it.tags}
+    if zone == "arms" and (("перчат" in armored_names or "наруч" in armored_names or "щитк" in armored_names) or bool(armored_tags & {"перчатки", "щитки"})):
         return True
-    if zone == "legs" and (("наколен" in all_names or "щитк" in all_names or "берц" in all_names) or bool(all_tags & {"щитки", "наколенники"})):
+    if zone == "legs" and (("наколен" in armored_names or "щитк" in armored_names or "берц" in armored_names) or bool(armored_tags & {"щитки", "наколенники"})):
         return True
     if part_key == "jaw" and (
-        "маск" in all_names
-        or "забрал" in all_names
-        or "респиратор" in all_names
+        "маск" in armored_names
+        or "забрал" in armored_names
+        or "респиратор" in armored_names
+        or "противогаз" in armored_names
         or any(
             it.slot == "helmet"
             and effective_armor_kz(it.armor_kz, it.durability, it.max_durability) >= 5
@@ -2229,6 +2985,10 @@ def resolve_injury_on_hit(
     zone_protected = had_zone_armor or _armor_protects_injury_part(char.equipment_items, part_key)
     if zone_protected:
         dc = max(4, dc - 3)
+    if part_key == "eyes":
+        imp_eye = get_implant_totals(char.implants)["eye_prot"]
+        if imp_eye > 0:
+            dc = max(4, dc - imp_eye)
     dc = min(15, dc)
 
     con_mod = char.stats.get("Телосложение", 0) + inj_debuffs.con_save_pen
@@ -2515,27 +3275,43 @@ class CharacterStore:
                 conn.execute("ALTER TABLE characters ADD COLUMN active_effects_json TEXT NOT NULL DEFAULT '[]'")
             if "injuries_json" not in cols:
                 conn.execute("ALTER TABLE characters ADD COLUMN injuries_json TEXT NOT NULL DEFAULT '{}'")
+            if "implants_json" not in cols:
+                conn.execute("ALTER TABLE characters ADD COLUMN implants_json TEXT NOT NULL DEFAULT '[]'")
+            if "mech_json" not in cols:
+                conn.execute("ALTER TABLE characters ADD COLUMN mech_json TEXT NOT NULL DEFAULT '{}'")
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_characters_user ON characters(user_id)"
             )
             # Migrate legacy characters created under old HP formula (10 + CON*2) to (16 + CON*2)
-            rows = conn.execute("SELECT id, stats_json, hp, max_hp FROM characters").fetchall()
+            # and v2.2 energy formula max(6, 10 + CON)
+            rows = conn.execute("SELECT id, stats_json, hp, max_hp, energy, max_energy FROM characters").fetchall()
             for r in rows:
                 try:
                     raw_stats = json.loads(r["stats_json"] or "{}")
                     con = int(raw_stats.get("Телосложение", 0))
                 except (ValueError, TypeError, json.JSONDecodeError):
                     continue
-                old_base = max(4, 10 + con * 2)
+                old_base_4 = max(4, 10 + con * 2)
+                old_base_8 = max(8, 10 + con * 2)
                 new_base = calc_base_hp(con)
                 cur_max = int(r["max_hp"])
                 cur_hp = int(r["hp"])
-                if cur_max == old_base and new_base != cur_max:
-                    delta = new_base - old_base
+                if cur_max in (old_base_4, old_base_8) and new_base != cur_max:
+                    delta = new_base - cur_max
                     new_hp = min(new_base, max(0, cur_hp + delta))
                     conn.execute(
                         "UPDATE characters SET hp = ?, max_hp = ? WHERE id = ?",
                         (new_hp, new_base, int(r["id"])),
+                    )
+                new_max_e = calc_base_max_energy(con)
+                cur_max_e = int(r["max_energy"]) if "max_energy" in r.keys() else DEFAULT_MAX_ENERGY
+                cur_e = int(r["energy"]) if "energy" in r.keys() else DEFAULT_MAX_ENERGY
+                if cur_max_e == DEFAULT_MAX_ENERGY and new_max_e != DEFAULT_MAX_ENERGY:
+                    delta_e = new_max_e - DEFAULT_MAX_ENERGY
+                    new_e = min(new_max_e, max(0, cur_e + delta_e))
+                    conn.execute(
+                        "UPDATE characters SET energy = ?, max_energy = ? WHERE id = ?",
+                        (new_e, new_max_e, int(r["id"])),
                     )
 
     @staticmethod
@@ -2560,6 +3336,10 @@ class CharacterStore:
         active_effects = parse_active_effects(raw_eff)
         raw_inj = row["injuries_json"] if "injuries_json" in row.keys() else "{}"
         injuries = parse_injuries(raw_inj)
+        raw_imp = row["implants_json"] if "implants_json" in row.keys() else "[]"
+        implants = parse_implants(raw_imp)
+        raw_mech = row["mech_json"] if "mech_json" in row.keys() else "{}"
+        mech_data = parse_mech_data(raw_mech)
         return Character(
             id=int(row["id"]),
             user_id=int(row["user_id"]),
@@ -2584,6 +3364,8 @@ class CharacterStore:
             max_energy=max_energy,
             active_effects=active_effects,
             injuries=injuries,
+            implants=implants,
+            mech_data=mech_data,
         )
 
     def create_character(
@@ -2602,7 +3384,9 @@ class CharacterStore:
         if not clean_name:
             raise CharacterError("Имя персонажа не может быть пустым.")
         st = stats if stats is not None else default_stats()
-        max_hp = calc_base_hp(st.get("Телосложение", 0))
+        con = st.get("Телосложение", 0)
+        max_hp = calc_base_hp(con)
+        max_e = calc_base_max_energy(con)
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         inv_json = (
             dump_inventory_data(inventory)
@@ -2616,8 +3400,8 @@ class CharacterStore:
                 """
                 INSERT INTO characters (
                     user_id, is_active, name, age, height, summary, stats_json,
-                    hp, max_hp, credits, inventory, photo_file_id, updated_at
-                ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    hp, max_hp, energy, max_energy, credits, inventory, photo_file_id, updated_at
+                ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -2628,6 +3412,8 @@ class CharacterStore:
                     json.dumps(st, ensure_ascii=False),
                     max_hp,
                     max_hp,
+                    max_e,
+                    max_e,
                     max(0, credits),
                     inv_json,
                     photo_file_id,
@@ -2696,6 +3482,8 @@ class CharacterStore:
             "max_energy",
             "active_effects_json",
             "injuries_json",
+            "implants_json",
+            "mech_json",
         }
         if field not in allowed:
             raise CharacterError(f"Неизвестное поле: {field}")
@@ -2900,14 +3688,51 @@ class CharacterStore:
             if hit_zone == "head":
                 is_zone_match = it.slot == "helmet"
             else:
-                is_zone_match = it.slot == "armor" or (it.slot != "helmet" and it.armor_kz > 0)
+                is_zone_match = it.slot == "armor" or (
+                    it.slot not in ("helmet", "clothing") and it.rig_slots <= 0 and it.armor_kz > 0
+                )
             if is_zone_match:
                 eff = effective_armor_kz(it.armor_kz, it.durability, it.max_durability)
                 if eff > best_eff_kz:
                     best_eff_kz = eff
                     best_idx = i
 
+        imp = get_implant_totals(char.implants)
+        body_kz_bonus = imp["body_kz"] if hit_zone != "head" else 0
+
         if best_idx < 0 or best_eff_kz <= 0:
+            if body_kz_bonus > 0:
+                eff_sub_kz = min(INFANTRY_KZ_CAP, body_kz_bonus)
+                res_sub = resolve_armor_hit(dmg, eff_sub_kz, 999, 0)
+                ribs_extra = inj_debuffs.incoming_body_extra if (hit_zone != "head" and not res_sub.ricochet and res_sub.hp_damage > 0) else 0
+                hp_dmg = res_sub.hp_damage + ribs_extra
+                new_hp = max(0, char.hp - hp_dmg)
+                updated = self.update_field(user_id, char_id, "hp", new_hp)
+                inj_note = None
+                if check_injuries and updated is not None and not res_sub.ricochet and hp_dmg > 0:
+                    new_inj, inj_note = resolve_injury_on_hit(
+                        updated,
+                        hp_dmg,
+                        new_hp,
+                        hit_zone=hit_zone,
+                        damage_source=damage_source,
+                        is_crit=is_crit,
+                        had_zone_armor=False,
+                        rng=rng,
+                    )
+                    if new_inj != updated.injuries:
+                        updated = self.update_field(user_id, char_id, "injuries_json", dump_injuries(new_inj)) or updated
+                if res_sub.ricochet:
+                    msg = f"🛡 Подкожная броня (КЗ {eff_sub_kz}): рикошет <b>0</b> урона (бросок {dmg})!"
+                else:
+                    extra_s = f" (+{ribs_extra} от рёбер)" if ribs_extra else ""
+                    msg = (
+                        f"💥 Подкожная броня (КЗ {eff_sub_kz}) пробита — прошло <b>{hp_dmg}</b> урона{extra_s}! "
+                        f"HP: {char.hp} → <b>{new_hp}/{char.max_hp}</b>."
+                    )
+                if inj_note:
+                    msg += f"\n• {inj_note}"
+                return True, msg, updated
             ribs_extra = inj_debuffs.incoming_body_extra if (hit_zone != "head" and dmg > 0) else 0
             hp_dmg = dmg + ribs_extra
             new_hp = max(0, char.hp - hp_dmg)
@@ -2936,7 +3761,41 @@ class CharacterStore:
             return True, msg, updated
 
         armor = eq_items[best_idx]
-        res = resolve_armor_hit(dmg, armor.armor_kz, armor.durability, armor.max_durability)
+        if body_kz_bonus > 0:
+            # v2.2: apply subdermal Kevlar (+1 body KZ, capped at 7) AFTER durability halving
+            base_eff = effective_armor_kz(armor.armor_kz, armor.durability, armor.max_durability)
+            capped_eff = min(INFANTRY_KZ_CAP, base_eff + body_kz_bonus)
+            if dmg < capped_eff:
+                loss = 1 if armor.durability > 0 else 0
+                new_dur = max(0, armor.durability - loss)
+                res = ArmorHitResult(
+                    incoming_dmg=dmg,
+                    eff_kz=capped_eff,
+                    new_eff_kz=min(INFANTRY_KZ_CAP, effective_armor_kz(armor.armor_kz, new_dur, armor.max_durability) + body_kz_bonus),
+                    ricochet=True,
+                    penetrated=False,
+                    hp_damage=0,
+                    durability_loss=loss,
+                    new_durability=new_dur,
+                    max_durability=armor.max_durability,
+                )
+            else:
+                hp_d = max(1, dmg - capped_eff) if dmg > 0 else 0
+                loss = (3 if dmg >= capped_eff + 4 else 2) if armor.durability > 0 else 0
+                new_dur = max(0, armor.durability - loss)
+                res = ArmorHitResult(
+                    incoming_dmg=dmg,
+                    eff_kz=capped_eff,
+                    new_eff_kz=min(INFANTRY_KZ_CAP, effective_armor_kz(armor.armor_kz, new_dur, armor.max_durability) + body_kz_bonus),
+                    ricochet=False,
+                    penetrated=True,
+                    hp_damage=hp_d,
+                    durability_loss=loss,
+                    new_durability=new_dur,
+                    max_durability=armor.max_durability,
+                )
+        else:
+            res = resolve_armor_hit(dmg, armor.armor_kz, armor.durability, armor.max_durability)
         eq_items[best_idx] = InventoryItem.from_dict(
             {**armor.to_dict(), "durability": res.new_durability}
         )
@@ -3114,14 +3973,55 @@ class CharacterStore:
                 char,
             )
         target_bucket = (
-            "equipment" if tmpl.slot in ("weapon", "armor", "helmet", "clothing") else "backpack"
+            "equipment"
+            if tmpl.slot in ("weapon", "armor", "helmet", "clothing", "deck", "drone")
+            else "backpack"
         )
         self.update_field(user_id, char_id, "credits", char.credits - pack_cost)
-        updated = self.add_inventory_item(user_id, char_id, tmpl, bucket=target_bucket)
+        item_to_add = tmpl
+        unequipped_notes: list[str] = []
+        if target_bucket == "equipment" and tmpl.slot in ("armor", "helmet", "clothing", "deck", "drone"):
+            eq_list = list(char.equipment_items)
+            bp_list = list(char.inventory_items)
+            kept_eq: list[InventoryItem] = []
+            transferred_rig: list[dict[str, object] | None] = (
+                list(tmpl.rig_items) if tmpl.rig_slots > 0 else []
+            )
+            for old_it in eq_list:
+                if old_it.slot == tmpl.slot:
+                    if tmpl.slot == "clothing" and old_it.rig_items:
+                        old_slots = list(old_it.rig_items)
+                        for s_idx, raw_s in enumerate(old_slots):
+                            if raw_s is None:
+                                continue
+                            placed = False
+                            for n_idx in range(len(transferred_rig)):
+                                if transferred_rig[n_idx] is None:
+                                    transferred_rig[n_idx] = raw_s
+                                    placed = True
+                                    break
+                            if not placed:
+                                self._merge_item(bp_list, InventoryItem.from_dict(raw_s))
+                        old_it = InventoryItem.from_dict(
+                            {**old_it.to_dict(), "rig_items": [None] * old_it.rig_slots}
+                        )
+                    self._merge_item(bp_list, old_it)
+                    unequipped_notes.append(old_it.name)
+                else:
+                    kept_eq.append(old_it)
+            if tmpl.slot == "clothing" and tmpl.rig_slots > 0:
+                item_to_add = InventoryItem.from_dict(
+                    {**tmpl.to_dict(), "rig_items": transferred_rig}
+                )
+            if unequipped_notes:
+                self.update_field(user_id, char_id, "equipment", dump_inventory_data(kept_eq))
+                self.update_field(user_id, char_id, "inventory", dump_inventory_data(bp_list))
+        updated = self.add_inventory_item(user_id, char_id, item_to_add, bucket=target_bucket)
         dst_lbl = "Снаряжение" if target_bucket == "equipment" else "Рюкзак"
+        swap_note = f" (снято в Рюкзак: {', '.join(unequipped_notes)})" if unequipped_notes else ""
         return (
             True,
-            f"✅ Куплено: {tmpl.name} (-{pack_cost} кр.) → {dst_lbl}",
+            f"✅ Куплено: {tmpl.name} (-{pack_cost} кр.) → {dst_lbl}{swap_note}",
             updated,
         )
 
@@ -3623,6 +4523,48 @@ class CharacterStore:
         else:
             moved = src_items.pop(item_idx)
         dst_items = list(char.get_bucket_items(to_bucket))
+        if dst_col == "equipment" and (
+            moved.slot in ("armor", "helmet", "deck", "drone")
+            or (moved.slot == "clothing" and moved.rig_slots > 0)
+        ):
+            kept_dst: list[InventoryItem] = []
+            transferred_rig: list[dict[str, object] | None] = []
+            for ex in dst_items:
+                is_same_slot = (
+                    ex.slot == "clothing" and ex.rig_slots > 0
+                    if moved.slot == "clothing"
+                    else ex.slot == moved.slot
+                )
+                if is_same_slot:
+                    if moved.slot == "clothing" and ex.rig_items:
+                        transferred_rig.extend(
+                            it_r if isinstance(it_r, dict) else (it_r.to_dict() if it_r is not None else None)
+                            for it_r in ex.rig_items
+                        )
+                        ex = InventoryItem.from_dict({**ex.to_dict(), "rig_items": [None] * ex.rig_slots})
+                    self._merge_item(src_items, ex)
+                else:
+                    kept_dst.append(ex)
+            dst_items = kept_dst
+            if moved.slot == "clothing" and transferred_rig and moved.rig_slots > 0:
+                new_rig: list[dict[str, object] | None] = [
+                    it_r if isinstance(it_r, dict) else (it_r.to_dict() if it_r is not None else None)
+                    for it_r in moved.rig_items
+                ]
+                if len(new_rig) < moved.rig_slots:
+                    new_rig.extend([None] * (moved.rig_slots - len(new_rig)))
+                for r_val in transferred_rig:
+                    if r_val is None:
+                        continue
+                    placed = False
+                    for slot_i in range(moved.rig_slots):
+                        if new_rig[slot_i] is None:
+                            new_rig[slot_i] = r_val
+                            placed = True
+                            break
+                    if not placed:
+                        self._merge_item(src_items, InventoryItem.from_dict(r_val))
+                moved = InventoryItem.from_dict({**moved.to_dict(), "rig_items": new_rig[: moved.rig_slots]})
         self._merge_item(dst_items, moved)
         self.update_field(user_id, char_id, src_col, dump_inventory_data(src_items))
         return self.update_field(user_id, char_id, dst_col, dump_inventory_data(dst_items))
@@ -3727,7 +4669,7 @@ class CharacterStore:
             return False, "Не хватает материалов в схроне: " + ", ".join(missing), char
 
         inj = get_injury_debuffs(char.injuries)
-        int_mod = char.stats.get("Интеллект", 0) + inj.int_pen + inj.craft_pen
+        int_mod = get_effective_intellect(char) + inj.craft_pen + get_implant_totals(char.implants)["craft"]
         dc = get_craft_difficulty(recipe_key)
         d20 = int(roll_d20) if roll_d20 is not None else _CHAR_RNG.randint(1, 20)
         total = d20 + int_mod
@@ -3991,10 +4933,14 @@ class CharacterStore:
             return False, "Неизвестное улучшение для этого предмета.", char
         _, up_label, reqs = opt
 
+        if len(target.upgrades) >= UPGRADE_MAX_PER_ITEM:
+            return False, f"На предмет можно установить не более {UPGRADE_MAX_PER_ITEM} разных улучшений.", char
         if upgrade_key in target.upgrades:
             return False, "Это улучшение уже установлено на данный предмет.", char
-        if upgrade_key == "up_mag" and target.max_ammo <= 0:
-            return False, "У этого оружия нет магазина.", char
+        if upgrade_key == "up_plates" and target.armor_kz >= INFANTRY_KZ_CAP:
+            return False, f"Достигнут лимит КЗ пехотной брони (макс. КЗ {INFANTRY_KZ_CAP}).", char
+        if upgrade_key in ("up_mag", "up_sight", "up_barrel") and target.slot == "weapon" and target.max_ammo <= 0:
+            return False, "Это улучшение доступно только для огнестрельного оружия.", char
 
         # Do not consume the target item itself if it happens to have matching tags:
         # temporarily check available materials excluding target item!
@@ -4013,7 +4959,7 @@ class CharacterStore:
             return False, "Не хватает материалов в схроне: " + ", ".join(missing), char
 
         inj = get_injury_debuffs(char.injuries)
-        int_mod = char.stats.get("Интеллект", 0) + inj.int_pen + inj.craft_pen
+        int_mod = get_effective_intellect(char) + inj.craft_pen + get_implant_totals(char.implants)["craft"]
         dc = 12
         d20 = int(roll_d20) if roll_d20 is not None else _CHAR_RNG.randint(1, 20)
         total = d20 + int_mod
@@ -4084,7 +5030,7 @@ class CharacterStore:
         elif upgrade_key == "up_mag":
             bonus_ammo = max(3, target.max_ammo // 2)
             d["max_ammo"] = target.max_ammo + bonus_ammo
-            d["ammo"] = min(d["max_ammo"], target.ammo + bonus_ammo)
+            d["ammo"] = min(d["max_ammo"], target.ammo)
         elif upgrade_key == "up_plates":
             new_kz = target.armor_kz + 1
             new_max_dur = target.max_durability + 4
@@ -4176,7 +5122,7 @@ class CharacterStore:
             return False, "У персонажа нет активных травм.", char
         cha = get_effective_charisma(char)
         if target == "all":
-            raw_sum = sum(calc_injury_heal_price(int(v["sev"]), cha) for v in inj.values())
+            raw_sum = sum(calc_injury_heal_price(int(v["sev"]), cha, len(char.implants)) for v in inj.values())
             cost = max(1, round(raw_sum * 0.85)) if len(inj) > 1 else raw_sum
             if char.credits < cost:
                 return False, f"Недостаточно кредитов (нужно {cost} кр., есть {char.credits} кр.).", char
@@ -4186,7 +5132,7 @@ class CharacterStore:
 
         if target not in inj:
             return False, "Эта травма уже вылечена.", char
-        cost = calc_injury_heal_price(int(inj[target]["sev"]), cha)
+        cost = calc_injury_heal_price(int(inj[target]["sev"]), cha, len(char.implants))
         if char.credits < cost:
             return False, f"Недостаточно кредитов (нужно {cost} кр., есть {char.credits} кр.).", char
         del inj[target]
@@ -4364,6 +5310,12 @@ class CharacterStore:
         mod = _SHIP_MOD_MAP.get(mod_key)
         if mod is None:
             return False, "Неизвестный отсек.", char
+        if mod_key == "bridge":
+            return False, "Капитанский мостик всегда находится в первом (головном) отсеке.", char
+        if mod_key in _SHIP_NON_BUILDABLE_MODS:
+            return False, "Этот отсек нельзя построить вручную.", char
+        if slot_idx == 0:
+            return False, "Первый слот всегда занят капитанским мостиком.", char
         ship = parse_ship_data(char.ship_data)
         hull = int(ship["hull_level"])
         unlocked = int(SHIP_HULL_LEVELS[hull]["slots"])
@@ -4393,6 +5345,8 @@ class CharacterStore:
         if not (0 <= slot_idx < len(slots)) or slots[slot_idx] is None:
             return False, "Слот пуст.", char
         cur_mod = dict(slots[slot_idx])  # type: ignore[arg-type]
+        if cur_mod.get("broken"):
+            return False, "Отсек не работает — сначала почините его!", char
         cur_lvl = int(cur_mod.get("level", 1))
         if cur_lvl >= 3:
             return False, "Отсек уже максимального 3-го уровня!", char
@@ -4411,6 +5365,32 @@ class CharacterStore:
         updated = self.update_field(user_id, char_id, "ship_json", json.dumps(ship, ensure_ascii=False))
         return True, f"⬆️ {title} улучшен до Ур. {nxt_lvl}!", updated
 
+    def repair_ship_module(
+        self, user_id: int, char_id: int, slot_idx: int
+    ) -> tuple[bool, str, Character | None]:
+        char = self.get_character(user_id, char_id)
+        if char is None or not char.has_ship:
+            return False, "У персонажа нет доступа к кораблю.", char
+        ship = parse_ship_data(char.ship_data)
+        slots = list(ship["slots"])  # type: ignore[arg-type]
+        if not (0 <= slot_idx < len(slots)) or slots[slot_idx] is None:
+            return False, "Слот пуст.", char
+        cur_mod = dict(slots[slot_idx])  # type: ignore[arg-type]
+        if not cur_mod.get("broken"):
+            return False, "Этот отсек уже исправен.", char
+        mod_key = str(cur_mod["key"])
+        mod = _SHIP_MOD_MAP.get(mod_key)
+        title = mod[2] if mod else mod_key
+        mat_reqs = dict(mod[5]) if mod else {"транс_материя": 1}
+        ok, err = self._charge_ship_cost(char, 0, mat_reqs)
+        if not ok:
+            return False, err, char
+        cur_mod.pop("broken", None)
+        slots[slot_idx] = cur_mod
+        ship["slots"] = slots
+        updated = self.update_field(user_id, char_id, "ship_json", json.dumps(ship, ensure_ascii=False))
+        return True, f"🔧 Отсек «{title}» починен и теперь работает!", updated
+
     def remove_ship_module(
         self, user_id: int, char_id: int, slot_idx: int
     ) -> tuple[bool, str, Character | None]:
@@ -4418,6 +5398,8 @@ class CharacterStore:
         if char is None or not char.has_ship:
             return False, "У персонажа нет доступа к кораблю.", char
         ship = parse_ship_data(char.ship_data)
+        if slot_idx == 0:
+            return False, "Капитанский мостик в головном отсеке нельзя разобрать.", char
         slots = list(ship["slots"])  # type: ignore[arg-type]
         if not (0 <= slot_idx < len(slots)) or slots[slot_idx] is None:
             return False, "В этом слоте и так пусто.", char
@@ -4502,30 +5484,278 @@ class CharacterStore:
             self.update_field(user_id, char_id, "hp", new_hp)
 
         cured_names: list[str] = []
+        cost_notes: list[str] = []
+        stash_list = list(char.stash_items)
+        stash_changed = False
+        cur_credits = char.credits
         if inj:
-            # All levels cure light injuries; Lv2 also cures 1 heavy; Lv3 cures all
+            # All levels cure light injuries free; Lv2+ cures heavy injuries for #медицина ×2 or 50% surgeon price
             for pk in list(inj.keys()):
-                if med_lvl >= 3 or int(inj[pk]["sev"]) <= 1:
+                if int(inj[pk]["sev"]) <= 1:
                     _, ic, ttl, _, _ = INJURY_PARTS[pk]
                     cured_names.append(f"{ic} {ttl}")
                     del inj[pk]
-            if med_lvl == 2:
+            if med_lvl >= 2:
                 heavy_keys = [pk for pk, v in inj.items() if int(v["sev"]) >= 2]
-                if heavy_keys:
-                    pk = heavy_keys[0]
+                if med_lvl == 2:
+                    heavy_keys = heavy_keys[:1]
+                for pk in heavy_keys:
+                    if self._consume_stash_materials(stash_list, {"медицина": 2}):
+                        stash_changed = True
+                        cost_notes.append("-#медицина ×2")
+                    else:
+                        half_p = max(1, round(calc_implant_surgeon_price(SURGEON_HEAL_PRICES[2], get_effective_charisma(char), len(char.implants)) * 0.5))
+                        if cur_credits < half_p:
+                            cost_notes.append(f"пропущена тяжёлая травма (нужно #медицина ×2 или {half_p} кр.)")
+                            continue
+                        cur_credits -= half_p
+                        cost_notes.append(f"-{half_p} кр.")
                     _, ic, ttl, _, _ = INJURY_PARTS[pk]
                     cured_names.append(f"{ic} {ttl}")
                     del inj[pk]
 
+        if stash_changed:
+            self.update_field(user_id, char_id, "stash", dump_inventory_data(stash_list))
+        if cur_credits != char.credits:
+            self.update_field(user_id, char_id, "credits", cur_credits)
         updated = self.update_field(user_id, char_id, "injuries_json", dump_injuries(inj))
         bits: list[str] = []
         if new_hp > char.hp:
             bits.append(f"+{new_hp - char.hp} HP → {new_hp}/{char.max_hp}")
         if cured_names:
             bits.append("вылечено: " + ", ".join(cured_names))
+        if cost_notes:
+            bits.append(", ".join(cost_notes))
         if not bits:
             return False, "🏥 Медблок Ур.1 не лечит тяжёлые травмы — улучшите до Ур.2+ или обратитесь к хирургу.", char
         return True, f"🏥 Медблок Ур.{med_lvl}: " + "; ".join(bits) + "!", updated
+
+    @staticmethod
+    def _validate_implant_install(char: Character, implant_key: str) -> str | None:
+        """Return an error string if the implant cannot be installed on char, else None."""
+        meta = IMPLANTS_CATALOG.get(implant_key)
+        if meta is None:
+            return "Неизвестный имплант."
+        imp_name, zone_key, _, _, _ = meta
+        cur_imp = list(char.implants)
+        if implant_key in cur_imp:
+            return f"Имплант «{imp_name}» уже установлен."
+        for ek in cur_imp:
+            if IMPLANTS_CATALOG[ek][1] == zone_key:
+                return f"Зона «{IMPLANT_ZONES[zone_key]}» уже занята имплантом «{IMPLANTS_CATALOG[ek][0]}»."
+        slot_lim = get_implant_slots_limit(char.stats.get("Телосложение", 0))
+        if len(cur_imp) >= slot_lim:
+            return f"Достигнут лимит Кибернагрузки ({len(cur_imp)}/{slot_lim} при текущем Телосложении)."
+        return None
+
+    def _apply_installed_implant(
+        self,
+        user_id: int,
+        char: Character,
+        implant_key: str,
+    ) -> Character | None:
+        """Persist a newly installed implant and apply its max HP bonus if any."""
+        _, _, _, _, bonuses = IMPLANTS_CATALOG[implant_key]
+        cur_imp = list(char.implants)
+        cur_imp.append(implant_key)
+        updated = self.update_field(
+            user_id, char.id, "implants_json", json.dumps(cur_imp, ensure_ascii=False)
+        )
+        hp_bonus = int(bonuses.get("hp", 0))
+        if hp_bonus > 0 and updated is not None:
+            self.update_field(user_id, char.id, "max_hp", updated.max_hp + hp_bonus)
+            updated = self.update_field(user_id, char.id, "hp", updated.hp + hp_bonus)
+        return updated
+
+    def install_implant(
+        self,
+        user_id: int,
+        char_id: int,
+        implant_key: str,
+        *,
+        use_medbay: bool = False,
+        roll_d20: int | None = None,
+    ) -> tuple[bool, str, Character | None]:
+        """Install a cybernetic implant via Shop Surgeon or Corvette Medbay Lv.2+."""
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        err = self._validate_implant_install(char, implant_key)
+        if err is not None:
+            return False, err, char
+        imp_name, _, base_price, _, _ = IMPLANTS_CATALOG[implant_key]
+        cur_imp = list(char.implants)
+
+        cha = get_effective_charisma(char)
+        full_price = calc_implant_surgeon_price(base_price, cha, len(cur_imp))
+        if use_medbay:
+            if not char.has_ship:
+                return False, "Нет доступа к корвету.", char
+            med_lvl = get_ship_medbay_level(char)
+            if med_lvl < 2:
+                return False, "Нужен 🏥 Медблок Ур. 2+ для установки имплантов.", char
+            half_price = max(1, round(full_price * 0.5))
+            stash_list = list(char.stash_items)
+            used_mats = self._consume_stash_materials(stash_list, {"медицина": 2})
+            if not used_mats and char.credits < half_price:
+                return False, f"Нужно #медицина ×2 в схроне или {half_price} кр. (50% цены).", char
+            d20 = int(roll_d20) if roll_d20 is not None else _CHAR_RNG.randint(1, 20)
+            int_mod = get_effective_intellect(char)
+            total = d20 + int_mod
+            if d20 == 1 or (d20 != 20 and total < 12):
+                if used_mats:
+                    self.update_field(user_id, char_id, "stash", dump_inventory_data(stash_list))
+                else:
+                    self.update_field(user_id, char_id, "credits", char.credits - half_price)
+                return False, f"❌ Провал установки 🎲 1d20({d20}){int_mod:+d}={total} < СЛ 12!", char
+            if used_mats:
+                self.update_field(user_id, char_id, "stash", dump_inventory_data(stash_list))
+                pay_note = "-#медицина ×2"
+            else:
+                self.update_field(user_id, char_id, "credits", char.credits - half_price)
+                pay_note = f"-{half_price} кр."
+        else:
+            if char.credits < full_price:
+                return False, f"Недостаточно кредитов! Нужно {full_price} кр., у вас {char.credits} кр.", char
+            self.update_field(user_id, char_id, "credits", char.credits - full_price)
+            pay_note = f"-{full_price} кр."
+
+        updated = self._apply_installed_implant(user_id, char, implant_key)
+        return True, f"🧬 Имплант «{imp_name}» установлен ({pay_note})!", updated
+
+    def install_crafted_implant(
+        self,
+        user_id: int,
+        char_id: int,
+        bucket: str,
+        item_idx: int,
+    ) -> tuple[bool, str, Character | None]:
+        """Install a crafted implant item from stash or backpack using the ship's medbay."""
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        if bucket not in ("stash", "backpack"):
+            return False, "Установить имплант можно только из Схрона или Рюкзака.", char
+        items = list(char.get_bucket_items(bucket))
+        if not (0 <= item_idx < len(items)):
+            return False, "Имплант не найден в инвентаре.", char
+        it = items[item_idx]
+        implant_key = get_implant_key_from_item(it)
+        if implant_key is None:
+            return False, "Этот предмет не является имплантом.", char
+        if get_ship_medbay_level(char) < 1:
+            return False, "Для установки импланта нужен 🏥 Медблок на корабле.", char
+        err = self._validate_implant_install(char, implant_key)
+        if err is not None:
+            return False, err, char
+
+        if it.qty > 1:
+            items[item_idx] = InventoryItem.from_dict({**it.to_dict(), "qty": it.qty - 1})
+        else:
+            items.pop(item_idx)
+        self.update_field(user_id, char_id, self._bucket_column(bucket), dump_inventory_data(items))
+        updated = self._apply_installed_implant(user_id, char, implant_key)
+        imp_name = IMPLANTS_CATALOG[implant_key][0]
+        return True, f"🧬 Имплант «{imp_name}» установлен в 🏥 Медблоке!", updated
+
+    def remove_implant(self, user_id: int, char_id: int, implant_key: str) -> tuple[bool, str, Character | None]:
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        cur_imp = list(char.implants)
+        if implant_key not in cur_imp:
+            return False, "Этот имплант не установлен.", char
+        cur_imp.remove(implant_key)
+        meta = IMPLANTS_CATALOG[implant_key]
+        updated = self.update_field(user_id, char_id, "implants_json", json.dumps(cur_imp, ensure_ascii=False))
+        hp_bonus = int(meta[4].get("hp", 0))
+        if hp_bonus > 0 and updated is not None:
+            new_max = max(8, updated.max_hp - hp_bonus)
+            self.update_field(user_id, char_id, "max_hp", new_max)
+            updated = self.update_field(user_id, char_id, "hp", min(new_max, updated.hp))
+        return True, f"🧬 Имплант «{meta[0]}» удалён.", updated
+
+    def install_mech_module(self, user_id: int, char_id: int, mod_key: str) -> tuple[bool, str, Character | None]:
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        meta = MECH_MODULES.get(mod_key)
+        if meta is None:
+            return False, "Неизвестный модуль меха.", char
+        slot_key, title, _, base_price, _, _ = meta
+        cha = min(SHOP_CHA_CAP, get_effective_charisma(char))
+        cost = calc_shop_buy_price(base_price, cha)
+        if char.credits < cost:
+            return False, f"Недостаточно кредитов! Нужно {cost} кр., у вас {char.credits} кр.", char
+        mech = parse_mech_data(char.mech_data)
+        if slot_key != "chassis" and not mech.get("chassis"):
+            return False, "Сначала установите Корпус (шасси) меха!", char
+        if mech.get("chassis") == "ch_exo" and (slot_key in ("actuators", "weapons") or mod_key == "ms_seal"):
+            return (
+                False,
+                "Экзо-рама МК-1 не поддерживает приводы, бортовое оружие и герметизацию (нужен скафандр «Бастион» или Лёгкий мех).",
+                char,
+            )
+        mech[slot_key] = mod_key
+        if mod_key == "ch_exo":
+            mech["actuators"] = ""
+            mech["weapons"] = ""
+            if mech.get("systems") == "ms_seal":
+                mech["systems"] = ""
+        eff = get_mech_effective_stats(char, mech)
+        if eff is not None:
+            if slot_key == "chassis":
+                mech["hp"] = eff["max_hp"]
+                mech["pb"] = eff["max_pb"]
+            else:
+                mech["hp"] = min(int(eff["max_hp"]), int(mech["hp"]))
+                mech["pb"] = min(int(eff["max_pb"]), int(mech["pb"]))
+        self.update_field(user_id, char_id, "credits", char.credits - cost)
+        updated = self.update_field(user_id, char_id, "mech_json", json.dumps(mech, ensure_ascii=False))
+        return True, f"🤖 Установлен модуль «{title}» (-{cost} кр.)!", updated
+
+    def repair_mech(self, user_id: int, char_id: int, use_workshop: bool = False) -> tuple[bool, str, Character | None]:
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        eff = get_mech_effective_stats(char)
+        if eff is None:
+            return False, "У персонажа нет собранного меха.", char
+        if int(eff["hp"]) >= int(eff["max_hp"]) and int(eff["pb"]) >= int(eff["max_pb"]):
+            return False, "Мех уже в идеальном состоянии.", char
+        if use_workshop:
+            if not char.has_ship:
+                return False, "Нет доступа к корвету.", char
+            ship = parse_ship_data(char.ship_data)
+            ws_lvl = max(
+                (int(s.get("level", 1)) for s in ship["slots"] if isinstance(s, dict) and s.get("key") == "workshop"),  # type: ignore[union-attr]
+                default=0,
+            )
+            if ws_lvl < 2:
+                return False, "Нужна 🔧 Мастерская Ур. 2+ на корвете.", char
+            reqs = {"металл": 2, "электроника": 1}
+        else:
+            reqs = {"металл": 3, "титан": 1, "электроника": 1}
+        stash_list = list(char.stash_items)
+        if not self._consume_stash_materials(stash_list, reqs):
+            need_s = ", ".join(f"#{k} ×{v}" for k, v in reqs.items())
+            return False, f"Не хватает материалов в схроне для ремонта меха: {need_s}.", char
+        mech = parse_mech_data(char.mech_data)
+        mech["hp"] = eff["max_hp"]
+        mech["pb"] = eff["max_pb"]
+        self.update_field(user_id, char_id, "stash", dump_inventory_data(stash_list))
+        updated = self.update_field(user_id, char_id, "mech_json", json.dumps(mech, ensure_ascii=False))
+        spent_s = ", ".join(f"#{k} ×{v}" for k, v in reqs.items())
+        return True, f"🤖 Мех полностью отремонтирован ({spent_s})!", updated
+
+    def set_mech_hp_pb(self, user_id: int, char_id: int, hp: int, pb: int) -> Character | None:
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return None
+        mech = parse_mech_data(char.mech_data)
+        mech["hp"] = max(0, int(hp))
+        mech["pb"] = max(0, int(pb))
+        return self.update_field(user_id, char_id, "mech_json", json.dumps(mech, ensure_ascii=False))
 
 
 TAKE_CB_PREFIX = "take:"
@@ -5372,7 +6602,8 @@ class AttackStore:
                 shot_row.append((f"💥 Очередь (-{burst_cost})", f"{WPN_SHOT_CB_PREFIX}{attack_id}:{burst_cost}"))
             if allow_auto:
                 shot_row.append((f"🔥 Авто (-{auto_cost})", f"{WPN_SHOT_CB_PREFIX}{attack_id}:{auto_cost}"))
-            if allow_single:
+            wpn_label_l = (str(row["weapon_name"]) if "weapon_name" in keys else base_html).lower()
+            if allow_single and not any(kw in wpn_label_l for kw in ("дробовик", "ружь", "обрез")):
                 shot_row.append(("💀 В голову (-1)", f"{WPN_SHOT_CB_PREFIX}{attack_id}:1:h"))
             if shot_row:
                 rows.append(shot_row)
@@ -5421,16 +6652,33 @@ class AttackStore:
             if headshot and inj.block_aim_head:
                 conn.execute("ROLLBACK")
                 return False, "⚠️ Травма глаз или пальцев не позволяет целиться в голову!", None, None
+            if headshot and (weapon.max_ammo <= 0 or is_shotgun_weapon(weapon)):
+                conn.execute("ROLLBACK")
+                return False, "⚠️ Прицел в голову недоступен для дробовиков и ближнего боя.", None, None
             auto_c = int(fresh["auto_cost"]) if "auto_cost" in fresh.keys() else 8
             is_auto = cost >= auto_c and cost > 1 and not headshot
             is_burst = cost > 1 and not is_auto and not headshot
-            mode_mod = -4 if headshot else (-2 if is_auto else (-1 if is_burst else 0))
-            reaction = updated_char.stats.get("Реакция", 0) if updated_char is not None else 0
-            wpn_bonus = _extract_simple_weapon_bonus(weapon.attack_expr) or 0
-            inj_atk = inj.atk_pen + (inj.aim_head_pen if headshot else 0) + (
-                inj.two_handed_atk_pen if is_two_handed_weapon(weapon) else 0
+            mode_mod = -5 if headshot else (-2 if is_auto else (-1 if is_burst else 0))
+            reaction = min(
+                COMBAT_REACTION_CAP,
+                updated_char.stats.get("Реакция", 0) if updated_char is not None else 0,
             )
-            tot_mod = reaction + wpn_bonus + mode_mod + inj_atk
+            strength = get_effective_strength(updated_char) if updated_char is not None else 0
+            if weapon.max_ammo <= 0:
+                base_stat = strength if is_heavy_melee_weapon(weapon) else max(reaction, strength)
+            else:
+                base_stat = reaction
+            wpn_bonus = _extract_simple_weapon_bonus(weapon.attack_expr) or 0
+            if is_auto and is_lmg_weapon(weapon):
+                heavy_str_pen = -1 if strength <= 0 else 0
+            else:
+                heavy_str_pen = -1 if (strength < 0 and is_two_handed_weapon(weapon)) else 0
+            inj_atk = (
+                inj.atk_pen
+                + (inj.aim_head_pen if headshot else 0)
+                + (inj.two_handed_atk_pen if is_two_handed_weapon(weapon) else 0)
+            )
+            tot_mod = base_stat + wpn_bonus + mode_mod + inj_atk + heavy_str_pen
             atk_expr = f"1d20+{tot_mod}" if tot_mod > 0 else (f"1d20{tot_mod}" if tot_mod < 0 else "1d20")
             atk_res = roll_expression(atk_expr, rng=rng)
             if atk_res.is_d20_fumble:

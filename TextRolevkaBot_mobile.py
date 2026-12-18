@@ -384,6 +384,7 @@ class LootItem:
     condition: str
     price: int
     tags: tuple[str, ...]
+    item_data: tuple[tuple[str, object], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -418,6 +419,24 @@ class LootRollResult:
 
 def _i(name: str, rarity: Rarity, condition: str, price: int, *tags: str) -> LootItem:
     return LootItem(name=name, rarity=rarity, condition=condition, price=price, tags=tags)
+
+
+def _eq(
+    name: str,
+    rarity: Rarity,
+    condition: str,
+    price: int,
+    tags: tuple[str, ...],
+    **item_fields: object,
+) -> LootItem:
+    return LootItem(
+        name=name,
+        rarity=rarity,
+        condition=condition,
+        price=price,
+        tags=tags,
+        item_data=tuple(item_fields.items()),
+    )
 
 
 CATEGORIES: tuple[LootCategory, ...] = (
@@ -470,11 +489,29 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Пустой подсумок", Rarity.JUNK, "Б/у", 6, "ткань"),
             _i("Просроченный армейский сухпаёк", Rarity.JUNK, "Хлам", 2, "тара"),
             _i("Целый армейский сухпаёк (ИРП)", Rarity.COMMON, "Целое", 40, "еда", "вода", "огонь"),
-            _i("Тактический жгут-турникет", Rarity.COMMON, "Целое", 35, "медицина", "резина"),
+            _eq(
+                "Тактический жгут-турникет",
+                Rarity.COMMON,
+                "Целое",
+                35,
+                ("медицина", "резина"),
+                slot="medkit",
+                note="+2 HP | Стаб. тяжёлую травму",
+            ),
             _i("Моток паракорда (10 м)", Rarity.COMMON, "Целое", 20, "верёвка", "крепёж"),
             _i("Флакон оружейного масла", Rarity.COMMON, "Целое", 25, "химия", "смазка"),
             _i("Сигнальная дымовая шашка", Rarity.COMMON, "Целое", 30, "пиротехника", "химия"),
-            _i("Магазин с патронами (неполный)", Rarity.COMMON, "Целое", 45, "боеприпас", "порох", "латунь"),
+            _eq(
+                "Магазин с патронами (неполный)",
+                Rarity.COMMON,
+                "Целое",
+                45,
+                ("боеприпас", "порох", "латунь"),
+                slot="mag",
+                ammo=12,
+                max_ammo=30,
+                ammo_type="5.56",
+            ),
             _i("Кевларовая бронепластина (класс III)", Rarity.RARE, "Целое", 165, "кевлар", "броня"),
             _i("Коллиматорный прицел", Rarity.RARE, "Целое", 150, "оптика", "электроника"),
             _i("Глушитель (потёртый)", Rarity.RARE, "Б/у", 135, "металл", "оружейный_узел"),
@@ -538,12 +575,29 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Бутылка энергетика в подстаканнике", Rarity.COMMON, "Целое", 18, "еда", "вода"),
             _i("Светоотражающий жилет", Rarity.COMMON, "Целое", 16, "ткань", "снаряжение"),
             _i("Знак аварийной остановки + трос", Rarity.COMMON, "Целое", 26, "пластик", "трос"),
-            _i("Автомобильная аптечка (базовая)", Rarity.COMMON, "Целое", 35, "медицина"),
+            _eq(
+                "Автомобильная аптечка (базовая)",
+                Rarity.COMMON,
+                "Целое",
+                35,
+                ("медицина",),
+                slot="medkit",
+                note="+4 HP | Стаб. тяжёлую травму",
+            ),
             _i("Светодиодный фонарь в прикуриватель", Rarity.COMMON, "Целое", 22, "оптика", "проводка"),
             _i("Набор предохранителей и изолента", Rarity.COMMON, "Целое", 18, "электроника", "крепёж"),
             _i("Портативный пуско-зарядник (PowerBank для авто)", Rarity.RARE, "Целое", 130, "аккумулятор", "электроника"),
             _i("GPS-навигатор с картами региона", Rarity.RARE, "Б/у", 115, "электроника", "связь"),
-            _i("Сапёрная лопатка из багажника", Rarity.RARE, "Целое", 80, "инструмент", "металл"),
+            _eq(
+                "Сапёрная лопатка из багажника",
+                Rarity.RARE,
+                "Целое",
+                80,
+                ("инструмент", "металл"),
+                slot="weapon",
+                attack_expr="0",
+                damage_expr="1d6+1",
+            ),
             _i("Золотая цепочка в щели сиденья", Rarity.EPIC, "Целое", 390, "золото", "драгоценность"),
             _i("Битый модуль бортового ИИ-автопилота", Rarity.EPIC, "Сломан — под разбор", 470, "микрочип", "память", "золото"),
             _i("Сгоревший голографический проектор приборной панели", Rarity.LEGENDARY, "Не рабочий — под разбор", 1150, "микрооптика", "кристалл", "редкий_сплав"),
@@ -585,18 +639,79 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Простреленная фляга", Rarity.JUNK, "Хлам", 4, "алюминий"),
             _i("Пустой блистер обезболивающего", Rarity.JUNK, "Хлам", 1, "пластик"),
             _i("Затрёпанный журнал «для взрослых»", Rarity.JUNK, "Хлам", 6, "бумага", "шутка"),
-            _i("Разгрузочный жилет (поношенный)", Rarity.COMMON, "Б/у", 38, "ткань", "снаряжение"),
+            _eq(
+                "Разгрузочный жилет (поношенный)",
+                Rarity.COMMON,
+                "Б/у",
+                38,
+                ("ткань", "снаряжение"),
+                slot="clothing",
+                armor_def="2 подсумка",
+                rig_slots=2,
+                rig_items=(None, None),
+            ),
             _i("Упаковка протеиновых батончиков (3 шт.)", Rarity.COMMON, "Целое", 24, "еда"),
             _i("Самогон «Первач»", Rarity.COMMON, "Целое", 25, "еда", "спирт"),
             _i("Перцовка «Сталкер»", Rarity.COMMON, "Целое", 50, "еда", "спирт", "медицина"),
             _i("Пачка презервативов «на удачу»", Rarity.COMMON, "Целое", 15, "резина", "шутка"),
-            _i("Индивидуальный перевязочный пакет", Rarity.COMMON, "Целое", 30, "медицина"),
+            _eq(
+                "Индивидуальный перевязочный пакет",
+                Rarity.COMMON,
+                "Целое",
+                30,
+                ("медицина",),
+                slot="medkit",
+                note="+4 HP | Стаб. тяжёлую травму",
+            ),
             _i("Горсть патронов разного калибра", Rarity.COMMON, "Целое", 36, "боеприпас", "порох"),
             _i("Фонарик налобный + батарейки", Rarity.COMMON, "Целое", 28, "оптика", "аккумулятор"),
-            _i("Складной боевой нож", Rarity.COMMON, "Б/у", 42, "оружие", "металл"),
-            _i("Исправный пистолет / ПП с полупустым магазином", Rarity.RARE, "Б/у", 180, "оружие", "оружейный_узел"),
-            _i("Бронежилет скрытого ношения", Rarity.RARE, "Б/у", 170, "кевлар", "броня"),
-            _i("Стимулятор-инъектор (рабочий)", Rarity.RARE, "Целое", 130, "медицина", "стимулятор"),
+            _eq(
+                "Складной боевой нож",
+                Rarity.COMMON,
+                "Б/у",
+                42,
+                ("оружие", "металл"),
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d4+1",
+            ),
+            _eq(
+                "Исправный пистолет / ПП с полупустым магазином",
+                Rarity.RARE,
+                "Б/у",
+                180,
+                ("оружие", "оружейный_узел"),
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d6+1",
+                ammo=6,
+                max_ammo=12,
+                ammo_type="9x19",
+                allow_single=True,
+                allow_burst=False,
+                allow_auto=False,
+            ),
+            _eq(
+                "Бронежилет скрытого ношения",
+                Rarity.RARE,
+                "Б/у",
+                170,
+                ("кевлар", "броня"),
+                slot="armor",
+                armor_def="КЗ 4",
+                armor_kz=4,
+                durability=9,
+                max_durability=12,
+            ),
+            _eq(
+                "Стимулятор-инъектор (рабочий)",
+                Rarity.RARE,
+                "Целое",
+                130,
+                ("медицина", "стимулятор"),
+                slot="stim",
+                note="+4 HP, +2 к след. атаке и стаб. шока",
+            ),
             _i("Таблетки «Искра»", Rarity.RARE, "Целое", 90, "еда", "химия", "стимулятор"),
             _i("Защищённый ПДА / планшет (заблокирован)", Rarity.RARE, "Б/у", 115, "электроника", "память"),
             _i("Треснувший кибернетический глаз (вырванный имплант)", Rarity.EPIC, "Сломан — под разбор", 550, "оптика", "нейрочип", "титан"),
@@ -654,13 +769,69 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Флакон антисептика / медспирта", Rarity.COMMON, "Целое", 26, "медицина", "химия", "топливо"),
             _i("Упаковка сильного обезболивающего", Rarity.COMMON, "Целое", 35, "медицина", "химия"),
             _i("Медицинский пластырь и скальпель", Rarity.COMMON, "Целое", 28, "медицина", "инструмент"),
-            _i("Шина / Фиксатор", Rarity.COMMON, "Целое", 50, "медицина", "ткань", "пластик"),
-            _i("Офтальмо-гель / Нейро-спрей", Rarity.RARE, "Целое", 75, "медицина", "химия"),
-            _i("Пневмопластырь", Rarity.RARE, "Целое", 85, "медицина", "химия", "ткань"),
-            _i("Полевой хирургический набор", Rarity.RARE, "Целое", 145, "медицина", "инструмент", "сталь"),
-            _i("Автоинъектор адреналина", Rarity.RARE, "Целое", 130, "медицина", "стимулятор"),
-            _i("Гемостатическая губка (остановка кровотечения)", Rarity.RARE, "Целое", 110, "медицина"),
-            _i("Портативный пульсоксиметр", Rarity.RARE, "Целое", 95, "медицина", "электроника"),
+            _eq(
+                "Шина / Фиксатор",
+                Rarity.COMMON,
+                "Целое",
+                50,
+                ("медицина", "ткань", "пластик"),
+                slot="medkit",
+                note="+2 HP | Лечение травм рук и ног",
+            ),
+            _eq(
+                "Офтальмо-гель / Нейро-спрей",
+                Rarity.RARE,
+                "Целое",
+                75,
+                ("медицина", "химия"),
+                slot="medkit",
+                note="+2 HP | Лечение травм головы и глаз",
+            ),
+            _eq(
+                "Пневмопластырь",
+                Rarity.RARE,
+                "Целое",
+                85,
+                ("медицина", "химия", "ткань"),
+                slot="medkit",
+                note="+3 HP | Лечение травм торса и лёгких",
+            ),
+            _eq(
+                "Полевой хирургический набор",
+                Rarity.RARE,
+                "Целое",
+                145,
+                ("медицина", "инструмент", "сталь"),
+                slot="medkit",
+                note="+4 HP | Лечит тяжёлые травмы",
+            ),
+            _eq(
+                "Автоинъектор адреналина",
+                Rarity.RARE,
+                "Целое",
+                130,
+                ("медицина", "стимулятор"),
+                slot="stim",
+                note="+4 HP, +2 к след. атаке и стаб. шока",
+            ),
+            _eq(
+                "Гемостатическая губка (остановка кровотечения)",
+                Rarity.RARE,
+                "Целое",
+                110,
+                ("медицина",),
+                slot="medkit",
+                note="+4 HP | Стаб. тяжёлую травму",
+            ),
+            _eq(
+                "Портативный пульсоксиметр",
+                Rarity.RARE,
+                "Целое",
+                95,
+                ("медицина", "электроника"),
+                slot="medkit",
+                note="+3 HP | Лечение травм торса и лёгких",
+            ),
             _i("Разряженный биогель-картридж будущего", Rarity.EPIC, "Сломан — под разбор", 410, "биополимер", "микрочип"),
             _i("Сломанный ручной диагностический сканер", Rarity.EPIC, "Сломан — под разбор", 480, "сенсор", "оптика", "аккумулятор"),
             _i("Деактивированный стазис-контейнер для органов", Rarity.LEGENDARY, "Не рабочий — под разбор", 1550, "криоузел", "энергоядро", "титан"),
@@ -741,7 +912,18 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Флакон дистиллированной воды", Rarity.COMMON, "Целое", 18, "химия", "тара"),
             _i("Банка с химическим реактивом (селитра/кислота)", Rarity.COMMON, "Целое", 38, "химия", "порох"),
             _i("Лабораторный штатив и зажимы", Rarity.COMMON, "Целое", 26, "металл", "крепёж"),
-            _i("Костюм химзащиты (целый)", Rarity.RARE, "Целое", 160, "защита", "ткань", "резина"),
+            _eq(
+                "Костюм химзащиты (целый)",
+                Rarity.RARE,
+                "Целое",
+                160,
+                ("защита", "ткань", "резина"),
+                slot="armor",
+                armor_def="КЗ 2",
+                armor_kz=2,
+                durability=8,
+                max_durability=8,
+            ),
             _i("Портативный дозиметр / газоанализатор", Rarity.RARE, "Б/у", 140, "электроника", "сенсор"),
             _i("Микроскоп с прецизионными линзами", Rarity.RARE, "Целое", 130, "оптика", "механика"),
             _i("Образец искусственного монокристалла", Rarity.EPIC, "Целое", 490, "кристалл", "оптика", "лазер"),
@@ -767,7 +949,18 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Новый угольный фильтр для противогаза", Rarity.COMMON, "Целое", 42, "фильтр", "защита"),
             _i("Ручной динамо-фонарь", Rarity.COMMON, "Целое", 34, "оптика", "генератор"),
             _i("Моток колючей проволоки", Rarity.COMMON, "Целое", 30, "металл", "укрепление"),
-            _i("Противогаз в сумке", Rarity.RARE, "Целое", 135, "защита", "резина"),
+            _eq(
+                "Противогаз в сумке",
+                Rarity.RARE,
+                "Целое",
+                135,
+                ("защита", "резина"),
+                slot="helmet",
+                armor_def="КЗ 1",
+                armor_kz=1,
+                durability=6,
+                max_durability=6,
+            ),
             _i("Портативная солнечная панель (складная)", Rarity.RARE, "Б/у", 165, "энергия", "электроника"),
             _i("Настойка «Бодряк»", Rarity.RARE, "Целое", 95, "еда", "спирт", "медицина"),
             _i("Сейфовая шкатулка с ювелирными украшениями", Rarity.EPIC, "Целое", 520, "золото", "драгоценность"),
@@ -1030,7 +1223,8 @@ def loot_items_to_dicts(result: LootRollResult) -> list[dict[str, object]]:
     out: list[dict[str, object]] = []
     for item in result.items:
         r_icon, r_name = RARITY_META[item.rarity]
-        out.append(
+        d: dict[str, object] = dict(item.item_data)
+        d.update(
             {
                 "name": item.name,
                 "price": item.price,
@@ -1041,6 +1235,7 @@ def loot_items_to_dicts(result: LootRollResult) -> list[dict[str, object]]:
                 "tags": list(item.tags),
             }
         )
+        out.append(d)
     return out
 
 
@@ -1261,16 +1456,24 @@ CATALOG_CB_PREFIX = "cat:"
 CATALOG_ECONOMY_KEY = "_economy"
 CATALOG_WEAPONS_KEY = "_weapons"
 
-# Standardized balanced weapon classes (HP baseline: 10 + Тел*2 = 6..18 HP; Reaction: -2..+4)
+# Standardized balanced weapon classes (HP baseline: 16 + Тел*2 = 12..24 HP; Reaction: -2..+4)
 WEAPON_STANDARDS: tuple[tuple[str, str, str, str, str, str], ...] = (
     # (name, accuracy, damage, ammo/burst, price_range, role_note)
     (
-        "🔪 Холодное (нож / мачете)",
-        "+1 (упор +1 / сред. -3)",
-        "1d4+1 (ср. 3.5)",
+        "🔪 Лёгкое холодное (нож)",
+        "+1 (упор +1 / ближ. 0)",
+        "1d4+1 (ср. 3.5) | -1 КЗ",
         "Без патронов",
         "25–60 кр.",
-        "Тихое, бьёт в ближней зоне; через Авангард в тыл не пройти",
+        "Точность от max(Реак, Сила); тихое, через Авангард в тыл не пройти",
+    ),
+    (
+        "⚔️ Тяжёлое холодное (тесак / энергоклинок)",
+        "+1 (упор +1 / ближ. 0)",
+        "1d8+1 / 1d10+1 | -2 КЗ",
+        "Без патронов",
+        "140–320 кр.",
+        "Точность строго от Силы; пробивает тяжёлую броню (-2 КЗ)",
     ),
     (
         "🔫 Лёгкий пистолет",
@@ -1291,7 +1494,7 @@ WEAPON_STANDARDS: tuple[tuple[str, str, str, str, str, str], ...] = (
     (
         "💥 Дробовик",
         "+1 (ближ. +1 / сред. -1 / дальн. -4)",
-        "2d6 (ср. 7.0)",
+        "2d6 (ср. 7.0) | упор d0: +2 урон",
         "6 патр. | одиноч.",
         "160–240 кр.",
         "Король Авангарда и ближней дистанции, слаб на средней и дальней",
@@ -1299,26 +1502,26 @@ WEAPON_STANDARDS: tuple[tuple[str, str, str, str, str, str], ...] = (
     (
         "🪖 Штурмовая винтовка",
         "+1 (упор/макс -1)",
-        "1d8+1 (ср. 5.5) | оч.: 2d8+1 (точн. -1) | авто: 4× (точн. -2)",
-        "30 патр. | оч.: -3 | авто: -8",
+        "1d8+1 (ср. 5.5) | оч.: 2d8+1 (точн. -1) | авто: 3× (точн. -2)",
+        "30 патр. | оч.: -3 | авто: -6 (до 2 целей)",
         "240–360 кр.",
         "Универсал для Центра: одиночный, пробивная очередь или автоогонь",
     ),
     (
         "🎯 Снайперская винтовка",
         "+2 (упор -4 / ближ. -2 / дальн. +1)",
-        "2d6+3 (ср. 10.0)",
+        "2d6+3 (ср. 10.0) | упор/ближ. d0..d1: -2 урон",
         "5 патр. | одиноч.",
         "380–520 кр.",
         "Макс. точность и убойность из Тыла, уязвима в упор",
     ),
     (
         "🔥 Пулемёт",
-        "0 (упор -2 / макс -1)",
+        "0 (упор -2 / при Сила ≥3: -1 / макс -1)",
         "1d10+1 (ср. 6.5) | оч.: 2d10+1 (точн. -1) | авто: 4× (точн. -2)",
-        "80 патр. | оч.: -3 | авто: -8",
+        "80 патр. | оч.: -3 | авто: -8 (до 2 целей)",
         "420–650 кр.",
-        "Огромная лента и шквал огня со средней дистанции, слабее в клинче",
+        "Эксклюзивный автоогонь на 4 выстрела; при Сила ≤0 штраф -1 на авто",
     ),
 )
 _CATALOG_TIER_ORDER = (
@@ -1523,6 +1726,15 @@ STAT_POINTS_LIMIT = 5
 CAPTION_MAX_LEN = 1024
 BACKPACK_SOFT_LIMIT = 15
 
+COMBAT_REACTION_CAP = 5
+INFANTRY_STRENGTH_CAP = 6
+MECH_STRENGTH_CAP = 7
+CON_CAP = 6
+INT_CAP = 6
+SHOP_CHA_CAP = 4
+INFANTRY_KZ_CAP = 7
+UPGRADE_MAX_PER_ITEM = 2
+
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "bot_data.db"
 _CHAR_RNG = random.SystemRandom()
 
@@ -1549,7 +1761,7 @@ class InventoryItem:
     max_ammo: int = 0
     ammo_type: str = ""
     burst_cost: int = 3
-    auto_cost: int = 10
+    auto_cost: int = 6
     allow_single: bool = True
     allow_burst: bool = True
     allow_auto: bool = True
@@ -1601,19 +1813,25 @@ class InventoryItem:
             while len(rig_list) < rig_slots:
                 rig_list.append(None)
             rig_list = rig_list[:rig_slots]
+        slot_val = str(data.get("slot", ""))
         armor_def = str(data.get("armor_def", ""))
-        armor_kz = max(0, int(data.get("armor_kz", 0) or 0))
-        if armor_kz == 0 and armor_def:
-            armor_kz = parse_armor_kz(armor_def)
-        if "max_durability" in data:
-            max_dur = max(0, int(data.get("max_durability", 0) or 0))
-            dur = max(0, min(max_dur, int(data.get("durability", 0) or 0)))
-        elif armor_kz > 0:
-            max_dur = armor_kz * 3
-            dur = max_dur
-        else:
+        if slot_val == "clothing" or rig_slots > 0:
+            armor_kz = 0
             max_dur = 0
             dur = 0
+        else:
+            armor_kz = max(0, int(data.get("armor_kz", 0) or 0))
+            if armor_kz == 0 and armor_def:
+                armor_kz = parse_armor_kz(armor_def)
+            if "max_durability" in data:
+                max_dur = max(0, int(data.get("max_durability", 0) or 0))
+                dur = max(0, min(max_dur, int(data.get("durability", 0) or 0)))
+            elif armor_kz > 0:
+                max_dur = armor_kz * 3
+                dur = max_dur
+            else:
+                max_dur = 0
+                dur = 0
         return cls(
             name=str(data.get("name", "Предмет")),
             qty=max(1, int(data.get("qty", 1) or 1)),
@@ -1629,7 +1847,7 @@ class InventoryItem:
             max_ammo=max(0, int(data.get("max_ammo", 0) or 0)),
             ammo_type=str(data.get("ammo_type", "")),
             burst_cost=max(1, int(data.get("burst_cost", 3) or 3)),
-            auto_cost=max(1, int(data.get("auto_cost", 10) or 10)),
+            auto_cost=max(1, int(data.get("auto_cost", 6) or 6)),
             allow_single=bool(data.get("allow_single", True)),
             allow_burst=bool(data.get("allow_burst", True)),
             allow_auto=bool(data.get("allow_auto", True)),
@@ -1794,6 +2012,30 @@ SHOP_CATALOG: dict[str, tuple[tuple[str, str, InventoryItem], ...]] = {
             ),
         ),
         (
+            "wpn_cleaver",
+            "+1 | 1d8+1 | Тяж. ближ.",
+            InventoryItem(
+                name="Силовой тесак",
+                price=145,
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d8+1",
+                tags=("металл", "инструмент", "тяжёлое_холодное"),
+            ),
+        ),
+        (
+            "wpn_energy_blade",
+            "+1 | 1d10+1 | -2 КЗ",
+            InventoryItem(
+                name="Энергоклинок",
+                price=310,
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d10+1",
+                tags=("титан", "энергия", "тяжёлое_холодное"),
+            ),
+        ),
+        (
             "wpn_pistol",
             "+1 | 1d6+1 | 9x19 (12)",
             InventoryItem(
@@ -1859,7 +2101,7 @@ SHOP_CATALOG: dict[str, tuple[tuple[str, str, InventoryItem], ...]] = {
                 ammo=30,
                 max_ammo=30,
                 ammo_type="5.56",
-                auto_cost=8,
+                auto_cost=6,
                 allow_single=True,
                 allow_burst=True,
                 allow_auto=True,
@@ -1991,6 +2233,68 @@ SHOP_CATALOG: dict[str, tuple[tuple[str, str, InventoryItem], ...]] = {
                 damage_expr="2d6",
                 note="2d6 по 2 целям",
                 tags=("взрывчатка", "сталь"),
+            ),
+        ),
+        (
+            "deck_basic",
+            "RAM 4 | Взлом +0",
+            InventoryItem(
+                name="Кибердека «Спарк»",
+                price=180,
+                slot="deck",
+                attack_expr="+0",
+                rig_slots=4,
+                note="RAM 4 • Взлом +0",
+                tags=("электроника", "память"),
+            ),
+        ),
+        (
+            "deck_pro",
+            "RAM 6 | Взлом +2",
+            InventoryItem(
+                name="Кибердека «Фантом»",
+                price=420,
+                slot="deck",
+                attack_expr="+2",
+                rig_slots=6,
+                note="RAM 6 • Взлом +2",
+                tags=("электроника", "нейрочип", "титан"),
+            ),
+        ),
+        (
+            "drone_combat",
+            "Дрон (4 заряда | 1d20+2, -1 ПБ)",
+            InventoryItem(
+                name="Боевой дрон «Оса»",
+                price=280,
+                slot="drone",
+                rig_slots=4,
+                note="combat | 4 заряда • 1d20+2, -1 ПБ, 1-2 урон сквозь КЗ",
+                tags=("электроника", "металл", "оружейный_узел"),
+            ),
+        ),
+        (
+            "drone_scout",
+            "Дрон (4 заряда | +1 точность)",
+            InventoryItem(
+                name="Дрон-разведчик «Сова»",
+                price=240,
+                slot="drone",
+                rig_slots=4,
+                note="scout | 4 заряда • +1 точность по цели владельца",
+                tags=("электроника", "оптика", "металл"),
+            ),
+        ),
+        (
+            "drone_med",
+            "Дрон (2 заряда | +3 HP / снятие подавл.)",
+            InventoryItem(
+                name="Мед-дрон «Пчела»",
+                price=300,
+                slot="drone",
+                rig_slots=2,
+                note="med | 2 заряда • +3 HP или снятие Подавления",
+                tags=("электроника", "медицина", "пластик"),
             ),
         ),
     ),
@@ -2204,7 +2508,7 @@ def get_charisma_shop_rates(charisma: int) -> tuple[float, float]:
     Buy: 100% - 4% per CHA (108% at -2 .. 84% at +4).
     Sell: 55% + 3% per CHA (49% at -2 .. 67% at +4), strictly below buy to prevent arbitrage.
     """
-    cha = max(STAT_MIN, min(STAT_MAX, int(charisma)))
+    cha = max(STAT_MIN, min(SHOP_CHA_CAP, int(charisma)))
     buy_mult = round(1.0 - cha * 0.04, 2)
     sell_mult = round(0.55 + cha * 0.03, 2)
     return buy_mult, sell_mult
@@ -2242,13 +2546,20 @@ CRAFT_DIFFICULTIES: dict[str, int] = {
     "craft_plate": 13,
     "craft_helmet": 10,
     "craft_rig": 10,
+    "craft_deck": 13,
     "craft_knife": 7,
+    "craft_cleaver": 10,
     "craft_pipe_pistol": 10,
     "craft_shotgun": 15,
     "craft_ammo_9x19": 7,
     "craft_ammo_556": 10,
     "craft_ammo_762": 13,
     "craft_repair_kit": 10,
+    "craft_imp_neuro_coproc": 13,
+    "craft_imp_myomer_frame": 13,
+    "craft_imp_cyber_optics": 10,
+    "craft_imp_synapse_booster": 15,
+    "craft_imp_kevlar_mesh": 13,
 }
 
 
@@ -2272,6 +2583,7 @@ CRAFT_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("meds", "💊 Медицина и гранаты"),
     ("armor", "🛡 Броня и разгрузки"),
     ("weapons", "🔫 Оружие и патроны"),
+    ("implants", "🧬 Импланты"),
 )
 
 CRAFT_RECIPES: dict[
@@ -2449,6 +2761,20 @@ CRAFT_RECIPES: dict[
                 tags=("ткань", "пластик"),
             ),
         ),
+        (
+            "craft_deck",
+            "Кибердека (RAM 5, +1)",
+            {"электроника": 3, "память": 1, "аккумулятор": 1},
+            InventoryItem(
+                name="Полевая кибердека",
+                price=290,
+                slot="deck",
+                attack_expr="+1",
+                rig_slots=5,
+                note="RAM 5 • Взлом +1",
+                tags=("электроника", "память"),
+            ),
+        ),
     ),
     "weapons": (
         (
@@ -2462,6 +2788,19 @@ CRAFT_RECIPES: dict[
                 attack_expr="+1",
                 damage_expr="1d4+1",
                 tags=("сталь",),
+            ),
+        ),
+        (
+            "craft_cleaver",
+            "+1 | 1d8+1 | Тяж. ближ.",
+            {"металл": 3, "титан": 1, "инструмент": 1},
+            InventoryItem(
+                name="Силовой тесак",
+                price=145,
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d8+1",
+                tags=("металл", "инструмент", "тяжёлое_холодное"),
             ),
         ),
         (
@@ -2554,15 +2893,79 @@ CRAFT_RECIPES: dict[
             ),
         ),
     ),
+    "implants": (
+        (
+            "craft_imp_neuro_coproc",
+            "🧠 Нейро | +1 Интеллект (до +6), +1 max RAM, +1 к крафту",
+            {"электроника": 3, "медь": 2, "медицина": 2},
+            InventoryItem(
+                name="Нейро-сопроцессор",
+                price=220,
+                slot="implant",
+                note="🧠 Нейро | +1 Интеллект (до +6), +1 max RAM, +1 к крафту",
+                tags=("электроника", "медь", "медицина"),
+            ),
+        ),
+        (
+            "craft_imp_myomer_frame",
+            "🦴 Скелет | +1 Сила (до +6), без штрафов тяж. брони, +3 рюкзак",
+            {"титан": 2, "металл": 3, "медицина": 2, "крепёж": 2},
+            InventoryItem(
+                name="Миомерный каркас",
+                price=250,
+                slot="implant",
+                note="🦴 Скелет | +1 Сила (до +6), нет штрафов тяж. брони/двуруч., +3 рюкзак",
+                tags=("титан", "металл", "медицина"),
+            ),
+        ),
+        (
+            "craft_imp_cyber_optics",
+            "👁 Рефлексы | +1 к отриц. моду дистанции, -2 DC травм глаз",
+            {"оптика": 2, "электроника": 2, "медицина": 1},
+            InventoryItem(
+                name="Кибер-оптика",
+                price=200,
+                slot="implant",
+                note="👁 Рефлексы/Оптика | +1 к отриц. моду дистанции (не выше 0), -2 DC травм глаз",
+                tags=("оптика", "электроника", "медицина"),
+            ),
+        ),
+        (
+            "craft_imp_synapse_booster",
+            "👁 Рефлексы | +2 инициатива, +1 точность 1-й атаки раунда",
+            {"электроника": 3, "аккумулятор": 2, "медицина": 2, "оптика": 1},
+            InventoryItem(
+                name="Бустер синапсов",
+                price=280,
+                slot="implant",
+                note="👁 Рефлексы/Оптика | +2 инициатива, +1 к точности первой атаки каждого раунда",
+                tags=("электроника", "аккумулятор", "медицина"),
+            ),
+        ),
+        (
+            "craft_imp_kevlar_mesh",
+            "🛡 Подкожный | +1 КЗ тела (до КЗ 7), +2 max HP",
+            {"ткань": 3, "титан": 2, "медицина": 2},
+            InventoryItem(
+                name="Подкожная кевлар-сетка",
+                price=240,
+                slot="implant",
+                note="🛡 Подкожный слой | +1 КЗ тела (не головы, до КЗ 7), +2 max HP",
+                tags=("ткань", "титан", "медицина"),
+            ),
+        ),
+    ),
 }
 
 
 def get_item_material_units(it: InventoryItem) -> dict[str, int]:
     """Return per-unit crafting material yields for an InventoryItem (with aliases)."""
-    if not it.tags:
+    if not it.tags or it.slot == "bullets":
         return {}
     low_tags = {str(t).strip().lstrip("#").lower() for t in it.tags}
-    is_consumable_tag = bool(low_tags & {"еда", "вода", "спирт", "стимулятор"})
+    is_consumable_tag = bool(low_tags & {"еда", "вода", "спирт", "стимулятор"}) or (
+        it.slot in ("medkit", "stim") and "инструмент" not in low_tags
+    )
     if is_consumable_tag and it.slot not in ("weapon", "armor", "helmet") and "инструмент" not in low_tags:
         mult = 1
     else:
@@ -2671,6 +3074,22 @@ SHIP_MODULES: tuple[tuple[str, str, str, str, int, dict[str, int]], ...] = (
         {"электроника": 2, "аккумулятор": 2, "медь": 2},
     ),
     (
+        "bridge",
+        "Мос",
+        "🧭 Капитанский мостик",
+        "Головной отсек управления корветом и навигации",
+        150,
+        {"электроника": 2, "оптика": 1, "металл": 2},
+    ),
+    (
+        "hangar",
+        "Анг",
+        "🤖 Ангар",
+        "Отсек для хранения и обслуживания техники и мехов",
+        150,
+        {"металл": 4, "титан": 1, "электроника": 2},
+    ),
+    (
         "scanner",
         "Сен",
         "📡 Сенсорный отсек",
@@ -2678,8 +3097,17 @@ SHIP_MODULES: tuple[tuple[str, str, str, str, int, dict[str, int]], ...] = (
         150,
         {"оптика": 2, "электроника": 2, "титан": 1},
     ),
+    (
+        "palimpsest",
+        "Пал",
+        "📜 Палимпсест",
+        "Древний аномальный отсек корвета",
+        0,
+        {"транс_материя": 1},
+    ),
 )
 _SHIP_MOD_MAP = {m[0]: m for m in SHIP_MODULES}
+_SHIP_NON_BUILDABLE_MODS = {"bridge", "palimpsest"}
 
 
 def parse_ship_data(raw: str | dict[str, object] | None) -> dict[str, object]:
@@ -2701,16 +3129,20 @@ def parse_ship_data(raw: str | dict[str, object] | None) -> dict[str, object]:
     if isinstance(raw_slots, list):
         for entry in raw_slots[:SHIP_MAX_SLOTS]:
             if isinstance(entry, dict) and entry.get("key") in _SHIP_MOD_MAP:
-                slots.append(
-                    {
-                        "key": str(entry["key"]),
-                        "level": max(1, min(3, int(entry.get("level", 1) or 1))),
-                    }
-                )
+                slot_obj: dict[str, object] = {
+                    "key": str(entry["key"]),
+                    "level": max(1, min(3, int(entry.get("level", 1) or 1))),
+                }
+                if entry.get("broken"):
+                    slot_obj["broken"] = True
+                slots.append(slot_obj)
             else:
                 slots.append(None)
     while len(slots) < SHIP_MAX_SLOTS:
         slots.append(None)
+    # Slot 0 (head compartment) always holds the captain's bridge.
+    if not (isinstance(slots[0], dict) and slots[0].get("key") == "bridge"):
+        slots[0] = {"key": "bridge", "level": 1}
     return {"name": name, "hull_level": hull, "slots": slots}
 
 
@@ -2816,7 +3248,7 @@ def resolve_armor_hit(
         )
 
     if dmg < eff_kz:
-        loss = 1 if durability > 0 else 0
+        loss = 1 if (durability > 0 and dmg >= max(2, eff_kz // 2)) else 0
         new_dur = max(0, durability - loss)
         return ArmorHitResult(
             incoming_dmg=dmg,
@@ -2859,8 +3291,8 @@ def boost_burst_damage_expr(damage_expr: str) -> str:
 
 
 def boost_headshot_damage_expr(damage_expr: str) -> str:
-    """Add +3 precision damage bonus for aimed headshots (balanced vs burst/auto)."""
-    return apply_damage_bonus(damage_expr, 3)
+    """Add +1 precision damage bonus for aimed headshots (paired with -1 КЗ on infantry)."""
+    return apply_damage_bonus(damage_expr, 1)
 
 
 def apply_damage_bonus(damage_expr: str, bonus: int) -> str:
@@ -2947,6 +3379,8 @@ class Character:
     max_energy: int = 10
     active_effects: tuple[dict[str, object], ...] = ()
     injuries: dict[str, dict[str, object]] = field(default_factory=dict)
+    implants: tuple[str, ...] = ()
+    mech_data: dict[str, object] = field(default_factory=lambda: parse_mech_data(None))
 
     def get_bucket_items(self, bucket: str) -> tuple[InventoryItem, ...]:
         if bucket == "stash":
@@ -2968,13 +3402,425 @@ def calc_base_hp(constitution: int) -> int:
     return max(8, 16 + constitution * 2)
 
 
+def calc_base_max_energy(constitution: int) -> int:
+    return max(6, DEFAULT_MAX_ENERGY + constitution)
+
+
 def calc_evasion(reaction: int) -> int:
-    return 10 + reaction
+    return 10 + min(COMBAT_REACTION_CAP, reaction)
 
 
 def get_backpack_soft_limit(char: Character) -> int:
-    """Return backpack soft capacity scaled by Strength."""
-    return max(10, BACKPACK_SOFT_LIMIT + char.stats.get("Сила", 0) * 2)
+    """Return backpack soft capacity scaled by Strength and Myomer implant."""
+    imp = get_implant_totals(char.implants)
+    eff_str = min(INFANTRY_STRENGTH_CAP, char.stats.get("Сила", 0) + imp["str"])
+    return max(10, BACKPACK_SOFT_LIMIT + eff_str * 2 + imp["backpack"])
+
+
+# ── Cyberdecks, Hacking Scripts, Implants, Mechs, Companion Drones (v2.2) ────
+
+# key -> (title, ram_cost, min_dist, max_dist, sl_mod, needs_tech, description)
+HACK_SCRIPTS: dict[str, tuple[str, int, int, int, int, bool, str]] = {
+    "short_circuit": (
+        "⚡ Замыкание",
+        2,
+        0,
+        3,
+        0,
+        True,
+        "2d4 (техника) / 1d4+1 (киборг) сквозь КЗ + снятие 1 баффа",
+    ),
+    "optic_jam": (
+        "👁 Сбой оптики",
+        1,
+        0,
+        4,
+        0,
+        False,
+        "Подавление (-2 атк), срыв укрытия и пассивок уклонения",
+    ),
+    "ping_vuln": (
+        "📡 Пинг-уязвимость",
+        2,
+        0,
+        4,
+        0,
+        False,
+        "-2 уклонения и -1 КЗ цели до след. хода хакера",
+    ),
+    "hijack": (
+        "🤖 Перехват",
+        3,
+        0,
+        2,
+        2,
+        True,
+        "Дрон/турель пропускает ход и бьёт союзника (1 раз на цель)",
+    ),
+}
+
+IMPLANT_ZONES: dict[str, str] = {
+    "neuro": "🧠 Нейро",
+    "skeleton": "🦴 Скелет",
+    "reflex": "👁 Рефлексы/Оптика",
+    "subdermal": "🛡 Подкожный слой",
+}
+
+# key -> (name, zone_key, base_price, description, bonuses_dict)
+IMPLANTS_CATALOG: dict[str, tuple[str, str, int, str, dict[str, int]]] = {
+    "neuro_coproc": (
+        "Нейро-сопроцессор",
+        "neuro",
+        380,
+        "+1 Интеллект (до +6), +1 max RAM, +1 к крафту",
+        {"int": 1, "ram": 1, "craft": 1},
+    ),
+    "myomer_frame": (
+        "Миомерный каркас",
+        "skeleton",
+        420,
+        "+1 Сила (до +6), нет штрафов тяж. брони/двуруч., +3 рюкзак",
+        {"str": 1, "no_heavy_pen": 1, "backpack": 3},
+    ),
+    "cyber_optics": (
+        "Кибер-оптика",
+        "reflex",
+        340,
+        "+1 к отриц. моду дистанции (не выше 0), -2 DC травм глаз",
+        {"dist_fix": 1, "eye_prot": 2},
+    ),
+    "synapse_booster": (
+        "Бустер синапсов",
+        "reflex",
+        480,
+        "+2 инициатива, +1 к точности первой атаки каждого раунда",
+        {"init": 2, "first_atk": 1},
+    ),
+    "kevlar_mesh": (
+        "Подкожная кевлар-сетка",
+        "subdermal",
+        400,
+        "+1 КЗ тела (не головы, до КЗ 7), +2 max HP",
+        {"body_kz": 1, "hp": 2},
+    ),
+}
+
+
+def parse_implants(raw: object) -> tuple[str, ...]:
+    if not raw:
+        return ()
+    data = raw
+    if isinstance(raw, str):
+        try:
+            data = json.loads(raw)
+        except (ValueError, TypeError, json.JSONDecodeError):
+            return ()
+    if not isinstance(data, (list, tuple)):
+        return ()
+    out: list[str] = []
+    seen_zones: set[str] = set()
+    for k in data:
+        ks = str(k)
+        if ks in IMPLANTS_CATALOG and ks not in out:
+            zone = IMPLANTS_CATALOG[ks][1]
+            if zone not in seen_zones:
+                seen_zones.add(zone)
+                out.append(ks)
+    return tuple(out)
+
+
+def get_implant_slots_limit(constitution: int) -> int:
+    if constitution >= 4:
+        return 4
+    if constitution >= 2:
+        return 3
+    return 2
+
+
+def get_implant_totals(implants: tuple[str, ...] | list[str] | None) -> dict[str, int]:
+    totals = {
+        "int": 0,
+        "str": 0,
+        "ram": 0,
+        "craft": 0,
+        "no_heavy_pen": 0,
+        "backpack": 0,
+        "dist_fix": 0,
+        "eye_prot": 0,
+        "init": 0,
+        "first_atk": 0,
+        "body_kz": 0,
+        "hp": 0,
+        "count": 0,
+    }
+    if not implants:
+        return totals
+    for k in implants:
+        meta = IMPLANTS_CATALOG.get(str(k))
+        if not meta:
+            continue
+        totals["count"] += 1
+        for bk, bv in meta[4].items():
+            if bk in totals:
+                totals[bk] += int(bv)
+    return totals
+
+
+def calc_implant_surgeon_price(base_price: int, charisma: int, installed_count: int) -> int:
+    shop_price = calc_shop_buy_price(base_price, charisma)
+    return max(1, round(shop_price * (1.0 + 0.10 * max(0, installed_count))))
+
+
+def get_ship_medbay_level(char: Character) -> int:
+    """Return the highest installed Medbay module level on the character's ship (0 if absent)."""
+    if not char.has_ship:
+        return 0
+    ship = parse_ship_data(char.ship_data)
+    return max(
+        (int(s.get("level", 1)) for s in ship["slots"] if isinstance(s, dict) and s.get("key") == "medbay"),  # type: ignore[union-attr]
+        default=0,
+    )
+
+
+def get_implant_key_from_item(it: InventoryItem) -> str | None:
+    """Return IMPLANTS_CATALOG key matching an InventoryItem (slot=='implant' and matching name)."""
+    if it.slot != "implant":
+        return None
+    low_name = it.name.strip().lower()
+    for imp_key, meta in IMPLANTS_CATALOG.items():
+        if meta[0].strip().lower() == low_name:
+            return imp_key
+    return None
+
+
+def get_equipped_cyberdeck(char: Character) -> tuple[InventoryItem | None, int, int]:
+    """Return (deck_item, max_ram, deck_bonus) factoring in Neuro-coprocessor implant."""
+    decks = [it for it in char.equipment_items if it.slot == "deck"]
+    if not decks:
+        return None, 0, 0
+    deck = max(decks, key=lambda d: d.rig_slots)
+    imp = get_implant_totals(char.implants)
+    max_ram = max(1, deck.rig_slots) + imp["ram"]
+    bonus = _extract_simple_weapon_bonus(deck.attack_expr) or 0
+    return deck, max_ram, bonus
+
+
+def get_equipped_drone(char: Character) -> tuple[InventoryItem | None, str, int]:
+    """Return (drone_item, drone_kind ('combat'|'scout'|'med'|''), max_charges)."""
+    drones = [it for it in char.equipment_items if it.slot == "drone"]
+    if not drones:
+        return None, "", 0
+    drone = drones[0]
+    low = (drone.name + " " + drone.note).lower()
+    if "мед" in low or "med" in low or "пчела" in low:
+        kind = "med"
+        default_ch = 2
+    elif "развед" in low or "scout" in low or "сова" in low:
+        kind = "scout"
+        default_ch = 4
+    else:
+        kind = "combat"
+        default_ch = 4
+    charges = max(1, drone.rig_slots or default_ch)
+    return drone, kind, charges
+
+
+MECH_SLOTS: tuple[tuple[str, str], ...] = (
+    ("chassis", "🛡 Корпус"),
+    ("actuators", "🦾 Приводы"),
+    ("weapons", "🔫 Вооружение"),
+    ("systems", "📡 Системы"),
+)
+
+# key -> (slot_key, title, mech_class, base_price, stats_dict, description)
+MECH_MODULES: dict[str, tuple[str, str, str, int, dict[str, object], str]] = {
+    "ch_exo": (
+        "chassis",
+        "Экзо-рама МК-1",
+        "exo",
+        320,
+        {"hp": 16, "kz": 5, "pb": 18},
+        "Экзоскелет: 16 HP, КЗ 5, ПБ 18 (везде, включая здания)",
+    ),
+    "ch_suit": (
+        "chassis",
+        "Боевой скафандр «Бастион»",
+        "suit",
+        580,
+        {"hp": 25, "kz": 6, "pb": 24},
+        "Боевой костюм: 25 HP, КЗ 6, ПБ 24",
+    ),
+    "ch_mech": (
+        "chassis",
+        "Шасси Лёгкого меха «Рысь»",
+        "light_mech",
+        950,
+        {"hp": 36, "kz": 7, "pb": 34},
+        "Лёгкий мех: 36 HP, КЗ 7, ПБ 34 (без укрытия)",
+    ),
+    "act_std": (
+        "actuators",
+        "Сервоприводы «Стандарт»",
+        "",
+        220,
+        {"str": 3, "rea": 2},
+        "Сила +3, Реакция +2 (в мехе)",
+    ),
+    "act_agi": (
+        "actuators",
+        "Гиро-приводы «Рысь»",
+        "",
+        360,
+        {"str": 2, "rea": 4},
+        "Сила +2, Реакция +4 (в мехе)",
+    ),
+    "act_heavy": (
+        "actuators",
+        "Гидро-приводы «Молот»",
+        "",
+        400,
+        {"str": 5, "rea": 2, "hp_bonus": 4, "pb_bonus": 4},
+        "Сила +5, Реакция +2, +4 HP и +4 ПБ (усиленный каркас)",
+    ),
+    "mw_autocannon": (
+        "weapons",
+        "Бортовая автопушка 7.62",
+        "",
+        380,
+        {"damage": "1d10+1", "atk": 1, "ammo": 18, "mode": "burst_auto"},
+        "1d10+1 (+1 атк), burst (-3)/auto (-6), 18 пат. (перезарядка 1 ход)",
+    ),
+    "mw_emitter": (
+        "weapons",
+        "Бортовой энергоизлучатель",
+        "",
+        420,
+        {"damage": "2d6+2", "atk": 2, "ammo": 6, "mode": "single", "ignore_kz": 2},
+        "2d6+2 (+2 атк, игнор 2 КЗ), 6 зарядов батареи, перезарядка за 1 ход",
+    ),
+    "ms_seal": (
+        "systems",
+        "Бронегерметизация",
+        "",
+        180,
+        {"pb_bonus": 6, "kz_bonus": 1},
+        "+6 ПБ, +1 КЗ (до КЗ 8)",
+    ),
+    "ms_antiemp": (
+        "systems",
+        "Анти-ЭМИ экран",
+        "",
+        260,
+        {"anti_emp": 1, "hack_sl": 2},
+        "+2 СЛ от взлома и -50% урона ЭМИ по меху",
+    ),
+    "ms_sensors": (
+        "systems",
+        "Тактические сенсоры",
+        "",
+        240,
+        {"atk": 1, "init": 1},
+        "+1 точность и +1 инициатива в мехе",
+    ),
+}
+
+
+def parse_mech_data(raw: object) -> dict[str, object]:
+    data: dict[str, object] = {}
+    if isinstance(raw, dict):
+        data = raw
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                data = parsed
+        except (ValueError, TypeError, json.JSONDecodeError):
+            data = {}
+    chassis = str(data.get("chassis") or "")
+    if chassis not in MECH_MODULES or MECH_MODULES[chassis][0] != "chassis":
+        chassis = ""
+    actuators = str(data.get("actuators") or "")
+    if actuators not in MECH_MODULES or MECH_MODULES[actuators][0] != "actuators":
+        actuators = ""
+    weapons = str(data.get("weapons") or "")
+    if weapons not in MECH_MODULES or MECH_MODULES[weapons][0] != "weapons":
+        weapons = ""
+    systems = str(data.get("systems") or "")
+    if systems not in MECH_MODULES or MECH_MODULES[systems][0] != "systems":
+        systems = ""
+    hp = max(0, int(data.get("hp", 0) or 0))
+    pb = max(0, int(data.get("pb", 0) or 0))
+    name = str(data.get("name") or "Боевой мех").strip() or "Боевой мех"
+    return {
+        "name": name,
+        "chassis": chassis,
+        "actuators": actuators,
+        "weapons": weapons,
+        "systems": systems,
+        "hp": hp,
+        "pb": pb,
+    }
+
+
+def get_mech_effective_stats(char: Character, mech_raw: dict[str, object] | None = None) -> dict[str, object] | None:
+    mech = parse_mech_data(mech_raw if mech_raw is not None else char.mech_data)
+    ch_key = str(mech["chassis"])
+    if not ch_key:
+        return None
+    ch_meta = MECH_MODULES[ch_key]
+    m_class = ch_meta[2]  # 'exo' | 'suit' | 'light_mech'
+    ch_stats = ch_meta[4]
+    max_hp = int(ch_stats["hp"])
+    base_kz = int(ch_stats["kz"])
+    max_pb = int(ch_stats["pb"])
+
+    imp = get_implant_totals(char.implants)
+    pilot_str = min(INFANTRY_STRENGTH_CAP, char.stats.get("Сила", 0) + imp["str"])
+    pilot_rea = min(COMBAT_REACTION_CAP, char.stats.get("Реакция", 0))
+
+    act_key = str(mech["actuators"])
+    has_act = m_class != "exo" and act_key in MECH_MODULES
+    act_stats = MECH_MODULES[act_key][4] if has_act else {"str": pilot_str, "rea": pilot_rea}
+    sys_key = str(mech["systems"])
+    if m_class == "exo" and sys_key == "ms_seal":
+        sys_key = ""
+    sys_stats = MECH_MODULES[sys_key][4] if sys_key in MECH_MODULES else {}
+    wpn_key = "" if m_class == "exo" else str(mech["weapons"])
+
+    if m_class != "exo":
+        max_hp += int(act_stats.get("hp_bonus", 0))
+        max_pb += int(act_stats.get("pb_bonus", 0))
+    max_pb += int(sys_stats.get("pb_bonus", 0))
+    kz = min(8, base_kz + int(sys_stats.get("kz_bonus", 0)))
+
+    mod_str = int(act_stats.get("str", pilot_str))
+    mod_rea = int(act_stats.get("rea", pilot_rea))
+    if m_class == "exo":
+        eff_str = max(pilot_str, min(3, pilot_str + 3))
+        eff_rea = pilot_rea
+    else:
+        eff_str = min(MECH_STRENGTH_CAP, max(pilot_str, mod_str))
+        if act_key == "act_agi":
+            eff_rea = min(COMBAT_REACTION_CAP, max(pilot_rea + 1, min(mod_rea, pilot_rea + 2)))
+        else:
+            eff_rea = min(COMBAT_REACTION_CAP, min(mod_rea, pilot_rea + 2))
+
+    return {
+        "name": str(mech["name"]),
+        "mech_class": m_class,
+        "hp": min(max_hp, int(mech["hp"])),
+        "max_hp": max_hp,
+        "kz": kz,
+        "pb": min(max_pb, int(mech["pb"])),
+        "max_pb": max_pb,
+        "str": eff_str,
+        "rea": eff_rea,
+        "weapon_key": wpn_key,
+        "anti_emp": int(sys_stats.get("anti_emp", 0)),
+        "hack_sl": int(sys_stats.get("hack_sl", 0)),
+        "atk_bonus": int(sys_stats.get("atk", 0)),
+        "init_bonus": int(sys_stats.get("init", 0)),
+    }
 
 
 DEFAULT_MAX_ENERGY = 10
@@ -3092,9 +3938,17 @@ def get_effective_charisma(char: Character) -> int:
 
 
 def get_effective_intellect(char: Character) -> int:
-    """Return character's Intellect including injury penalties."""
+    """Return character's Intellect including implants (capped at +6) and injury penalties."""
     inj = get_injury_debuffs(char.injuries)
-    return char.stats.get("Интеллект", 0) + inj.int_pen
+    imp = get_implant_totals(char.implants)
+    base_int = min(INT_CAP, char.stats.get("Интеллект", 0) + imp["int"])
+    return base_int + inj.int_pen
+
+
+def get_effective_strength(char: Character) -> int:
+    """Return character's Strength including implants (capped at +6)."""
+    imp = get_implant_totals(char.implants)
+    return min(INFANTRY_STRENGTH_CAP, char.stats.get("Сила", 0) + imp["str"])
 
 
 # ── Body-part & organ injury system (16 sub-locations across 4 zones) ──────────
@@ -3175,8 +4029,8 @@ INJURY_PARTS: dict[str, tuple[str, str, str, str, str]] = {
         "legs",
         "🦿",
         "Колено",
-        "укрытие +2 (вм. +3), -1 иниц",
-        "укрытие +1 (вм. +3), -2 укл",
+        "укрытие +1 (вм. +2), -1 иниц",
+        "укрытие 0 (вм. +2), -2 укл",
     ),
     "shin": (
         "legs",
@@ -3228,10 +4082,13 @@ SURGEON_HEAL_PRICES: dict[int, int] = {
 }
 
 
-def calc_injury_heal_price(severity: int, charisma: int) -> int:
-    """Compute credits cost to cure an injury at the shop surgeon."""
+def calc_injury_heal_price(severity: int, charisma: int, implant_count: int = 0) -> int:
+    """Compute credits cost to cure an injury at the shop surgeon (+10% per installed implant)."""
     base = SURGEON_HEAL_PRICES.get(2 if severity >= 2 else 1, 70)
-    return calc_shop_buy_price(base, charisma)
+    price = calc_shop_buy_price(base, charisma)
+    if implant_count > 0:
+        price = max(1, round(price * (1.0 + 0.10 * implant_count)))
+    return price
 
 
 def parse_injuries(raw: object) -> dict[str, dict[str, object]]:
@@ -3511,32 +4368,128 @@ def get_effective_max_energy(char: Character) -> int:
     return max(5, char.max_energy - inj.max_energy_pen)
 
 
+_CLOTHING_MOD_KW = (
+    r"иниц[а-яё]*|поиск[а-яё]*\s+лут[а-яё]*|лут[а-яё]*|удач[а-яё]*|"
+    r"уклон[а-яё]*|укл\b|атак[а-яё]*|точн[а-яё]*|init\w*|loot\w*|eva\w*|atk\w*"
+)
+_CLOTHING_MOD_RE = re.compile(
+    rf"(?:(?P<val1>[+-]\s*\d+)\s*(?:к\s+)?(?P<kw1>{_CLOTHING_MOD_KW})"
+    rf"|(?P<kw2>{_CLOTHING_MOD_KW})\s*:?\s*(?P<val2>[+-]\s*\d+))",
+    re.IGNORECASE,
+)
+
+
+def parse_clothing_modifiers(text: str) -> dict[str, int]:
+    """Parse stat modifiers like '+1 к инициативе', '+1 к поиску лута' from clothing text."""
+    totals = {"init": 0, "loot": 0, "eva": 0, "atk": 0}
+    if not text:
+        return totals
+    for m in _CLOTHING_MOD_RE.finditer(text):
+        raw_val = m.group("val1") or m.group("val2") or ""
+        kw = (m.group("kw1") or m.group("kw2") or "").lower()
+        try:
+            val = int(raw_val.replace(" ", ""))
+        except ValueError:
+            continue
+        if kw.startswith(("иниц", "init")):
+            totals["init"] += val
+        elif kw.startswith(("поиск", "лут", "удач", "loot")):
+            totals["loot"] += val
+        elif kw.startswith(("укл", "eva")):
+            totals["eva"] += val
+        elif kw.startswith(("атак", "точн", "atk")):
+            totals["atk"] += val
+    return totals
+
+
+def get_clothing_modifiers(char: Character) -> dict[str, int]:
+    """Return summed combat/loot modifiers from all equipped clothing items."""
+    totals = {"init": 0, "loot": 0, "eva": 0, "atk": 0}
+    for it in char.equipment_items:
+        if it.slot != "clothing":
+            continue
+        combined = f"{it.armor_def} {it.note}".strip()
+        if not combined:
+            continue
+        mods = parse_clothing_modifiers(combined)
+        for k in totals:
+            totals[k] += mods[k]
+    return totals
+
+
 def has_heavy_armor_equipped(char: Character) -> bool:
     return any(
-        (it.slot == "armor" or (it.slot != "helmet" and it.armor_kz > 0))
+        (it.slot == "armor" or (it.slot not in ("helmet", "clothing") and it.rig_slots <= 0 and it.armor_kz > 0))
         and it.armor_kz >= 4
         for it in char.equipment_items
     )
 
 
 def get_effective_evasion(char: Character) -> int:
-    """Return character's evasion including energy, active effects, Strength penalty in heavy armor, and injury debuffs."""
+    """Return character's evasion including energy, active effects, clothing bonuses, Strength penalty in heavy armor, and injury debuffs."""
     eff_max_e = get_effective_max_energy(char)
     _, _, en_eva_pen, _ = get_energy_debuffs(min(char.energy, eff_max_e), eff_max_e)
     _, eff_eva, _, _ = get_active_effects_totals(char)
+    cloth = get_clothing_modifiers(char)
     inj = get_injury_debuffs(char.injuries)
     heavy_equipped = has_heavy_armor_equipped(char)
     heavy_pen = inj.heavy_armor_eva_pen if heavy_equipped else 0
+    imp = get_implant_totals(char.implants)
+    eff_str = min(INFANTRY_STRENGTH_CAP, char.stats.get("Сила", 0) + imp["str"])
     str_heavy_pen = (
         -1
-        if char.stats.get("Сила", 0) < 0
+        if (not imp["no_heavy_pen"])
+        and eff_str < 0
         and any(
-            (it.slot == "armor" or (it.slot != "helmet" and it.armor_kz > 0)) and it.armor_kz >= 6
+            (it.slot == "armor" or (it.slot not in ("helmet", "clothing") and it.rig_slots <= 0 and it.armor_kz > 0))
+            and it.armor_kz >= 6
             for it in char.equipment_items
         )
         else 0
     )
-    return calc_evasion(char.stats.get("Реакция", 0)) + en_eva_pen + eff_eva + inj.eva_pen + heavy_pen + str_heavy_pen
+    return calc_evasion(min(COMBAT_REACTION_CAP, char.stats.get("Реакция", 0))) + en_eva_pen + eff_eva + cloth["eva"] + inj.eva_pen + heavy_pen + str_heavy_pen
+
+
+_HEAVY_MELEE_KEYWORDS: tuple[str, ...] = (
+    "тесак",
+    "энергоклинок",
+    "монокатан",
+    "катана",
+    "кувалд",
+    "молот",
+    "топор",
+    "алебард",
+)
+
+
+def is_heavy_melee_weapon(weapon: InventoryItem | None) -> bool:
+    if weapon is None or weapon.max_ammo > 0:
+        return False
+    low_tags = {str(t).strip().lstrip("#").lower() for t in weapon.tags}
+    if "тяжёлое_холодное" in low_tags or "тяжелое_холодное" in low_tags:
+        return True
+    low = weapon.name.lower()
+    return any(kw in low for kw in _HEAVY_MELEE_KEYWORDS)
+
+
+def is_lmg_weapon(weapon: InventoryItem | None) -> bool:
+    if weapon is None or weapon.max_ammo <= 0:
+        return False
+    return weapon.ammo_type.strip().lower() == "7.62" or "пулем" in weapon.name.lower()
+
+
+def is_shotgun_weapon(weapon: InventoryItem | None) -> bool:
+    if weapon is None or weapon.max_ammo <= 0:
+        return False
+    return weapon.ammo_type.strip().lower() == "12к" or any(
+        kw in weapon.name.lower() for kw in ("дробовик", "ружь", "обрез")
+    )
+
+
+def is_sniper_weapon(weapon: InventoryItem | None) -> bool:
+    if weapon is None or weapon.max_ammo <= 0:
+        return False
+    return weapon.ammo_type.strip().lower() == ".308" or "снайпер" in weapon.name.lower()
 
 
 _TWO_HANDED_KEYWORDS: tuple[str, ...] = (
@@ -3624,16 +4577,22 @@ def _armor_protects_injury_part(equipment_items: tuple[InventoryItem, ...], part
         return True
     if part_key in ("lungs", "ribs", "abdomen", "lower_back", "shoulder") and has_body:
         return True
-    all_names = " ".join(it.name.lower() for it in equipment_items)
-    all_tags = {t.strip().lstrip("#").lower() for it in equipment_items for t in it.tags}
-    if zone == "arms" and (("перчат" in all_names or "наруч" in all_names or "щитк" in all_names) or bool(all_tags & {"перчатки", "щитки"})):
+    armored_items = [
+        it
+        for it in equipment_items
+        if effective_armor_kz(it.armor_kz, it.durability, it.max_durability) > 0
+    ]
+    armored_names = " ".join(it.name.lower() for it in armored_items)
+    armored_tags = {t.strip().lstrip("#").lower() for it in armored_items for t in it.tags}
+    if zone == "arms" and (("перчат" in armored_names or "наруч" in armored_names or "щитк" in armored_names) or bool(armored_tags & {"перчатки", "щитки"})):
         return True
-    if zone == "legs" and (("наколен" in all_names or "щитк" in all_names or "берц" in all_names) or bool(all_tags & {"щитки", "наколенники"})):
+    if zone == "legs" and (("наколен" in armored_names or "щитк" in armored_names or "берц" in armored_names) or bool(armored_tags & {"щитки", "наколенники"})):
         return True
     if part_key == "jaw" and (
-        "маск" in all_names
-        or "забрал" in all_names
-        or "респиратор" in all_names
+        "маск" in armored_names
+        or "забрал" in armored_names
+        or "респиратор" in armored_names
+        or "противогаз" in armored_names
         or any(
             it.slot == "helmet"
             and effective_armor_kz(it.armor_kz, it.durability, it.max_durability) >= 5
@@ -3725,6 +4684,10 @@ def resolve_injury_on_hit(
     zone_protected = had_zone_armor or _armor_protects_injury_part(char.equipment_items, part_key)
     if zone_protected:
         dc = max(4, dc - 3)
+    if part_key == "eyes":
+        imp_eye = get_implant_totals(char.implants)["eye_prot"]
+        if imp_eye > 0:
+            dc = max(4, dc - imp_eye)
     dc = min(15, dc)
 
     con_mod = char.stats.get("Телосложение", 0) + inj_debuffs.con_save_pen
@@ -4011,27 +4974,43 @@ class CharacterStore:
                 conn.execute("ALTER TABLE characters ADD COLUMN active_effects_json TEXT NOT NULL DEFAULT '[]'")
             if "injuries_json" not in cols:
                 conn.execute("ALTER TABLE characters ADD COLUMN injuries_json TEXT NOT NULL DEFAULT '{}'")
+            if "implants_json" not in cols:
+                conn.execute("ALTER TABLE characters ADD COLUMN implants_json TEXT NOT NULL DEFAULT '[]'")
+            if "mech_json" not in cols:
+                conn.execute("ALTER TABLE characters ADD COLUMN mech_json TEXT NOT NULL DEFAULT '{}'")
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_characters_user ON characters(user_id)"
             )
             # Migrate legacy characters created under old HP formula (10 + CON*2) to (16 + CON*2)
-            rows = conn.execute("SELECT id, stats_json, hp, max_hp FROM characters").fetchall()
+            # and v2.2 energy formula max(6, 10 + CON)
+            rows = conn.execute("SELECT id, stats_json, hp, max_hp, energy, max_energy FROM characters").fetchall()
             for r in rows:
                 try:
                     raw_stats = json.loads(r["stats_json"] or "{}")
                     con = int(raw_stats.get("Телосложение", 0))
                 except (ValueError, TypeError, json.JSONDecodeError):
                     continue
-                old_base = max(4, 10 + con * 2)
+                old_base_4 = max(4, 10 + con * 2)
+                old_base_8 = max(8, 10 + con * 2)
                 new_base = calc_base_hp(con)
                 cur_max = int(r["max_hp"])
                 cur_hp = int(r["hp"])
-                if cur_max == old_base and new_base != cur_max:
-                    delta = new_base - old_base
+                if cur_max in (old_base_4, old_base_8) and new_base != cur_max:
+                    delta = new_base - cur_max
                     new_hp = min(new_base, max(0, cur_hp + delta))
                     conn.execute(
                         "UPDATE characters SET hp = ?, max_hp = ? WHERE id = ?",
                         (new_hp, new_base, int(r["id"])),
+                    )
+                new_max_e = calc_base_max_energy(con)
+                cur_max_e = int(r["max_energy"]) if "max_energy" in r.keys() else DEFAULT_MAX_ENERGY
+                cur_e = int(r["energy"]) if "energy" in r.keys() else DEFAULT_MAX_ENERGY
+                if cur_max_e == DEFAULT_MAX_ENERGY and new_max_e != DEFAULT_MAX_ENERGY:
+                    delta_e = new_max_e - DEFAULT_MAX_ENERGY
+                    new_e = min(new_max_e, max(0, cur_e + delta_e))
+                    conn.execute(
+                        "UPDATE characters SET energy = ?, max_energy = ? WHERE id = ?",
+                        (new_e, new_max_e, int(r["id"])),
                     )
 
     @staticmethod
@@ -4056,6 +5035,10 @@ class CharacterStore:
         active_effects = parse_active_effects(raw_eff)
         raw_inj = row["injuries_json"] if "injuries_json" in row.keys() else "{}"
         injuries = parse_injuries(raw_inj)
+        raw_imp = row["implants_json"] if "implants_json" in row.keys() else "[]"
+        implants = parse_implants(raw_imp)
+        raw_mech = row["mech_json"] if "mech_json" in row.keys() else "{}"
+        mech_data = parse_mech_data(raw_mech)
         return Character(
             id=int(row["id"]),
             user_id=int(row["user_id"]),
@@ -4080,6 +5063,8 @@ class CharacterStore:
             max_energy=max_energy,
             active_effects=active_effects,
             injuries=injuries,
+            implants=implants,
+            mech_data=mech_data,
         )
 
     def create_character(
@@ -4098,7 +5083,9 @@ class CharacterStore:
         if not clean_name:
             raise CharacterError("Имя персонажа не может быть пустым.")
         st = stats if stats is not None else default_stats()
-        max_hp = calc_base_hp(st.get("Телосложение", 0))
+        con = st.get("Телосложение", 0)
+        max_hp = calc_base_hp(con)
+        max_e = calc_base_max_energy(con)
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         inv_json = (
             dump_inventory_data(inventory)
@@ -4112,8 +5099,8 @@ class CharacterStore:
                 """
                 INSERT INTO characters (
                     user_id, is_active, name, age, height, summary, stats_json,
-                    hp, max_hp, credits, inventory, photo_file_id, updated_at
-                ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    hp, max_hp, energy, max_energy, credits, inventory, photo_file_id, updated_at
+                ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -4124,6 +5111,8 @@ class CharacterStore:
                     json.dumps(st, ensure_ascii=False),
                     max_hp,
                     max_hp,
+                    max_e,
+                    max_e,
                     max(0, credits),
                     inv_json,
                     photo_file_id,
@@ -4192,6 +5181,8 @@ class CharacterStore:
             "max_energy",
             "active_effects_json",
             "injuries_json",
+            "implants_json",
+            "mech_json",
         }
         if field not in allowed:
             raise CharacterError(f"Неизвестное поле: {field}")
@@ -4396,14 +5387,51 @@ class CharacterStore:
             if hit_zone == "head":
                 is_zone_match = it.slot == "helmet"
             else:
-                is_zone_match = it.slot == "armor" or (it.slot != "helmet" and it.armor_kz > 0)
+                is_zone_match = it.slot == "armor" or (
+                    it.slot not in ("helmet", "clothing") and it.rig_slots <= 0 and it.armor_kz > 0
+                )
             if is_zone_match:
                 eff = effective_armor_kz(it.armor_kz, it.durability, it.max_durability)
                 if eff > best_eff_kz:
                     best_eff_kz = eff
                     best_idx = i
 
+        imp = get_implant_totals(char.implants)
+        body_kz_bonus = imp["body_kz"] if hit_zone != "head" else 0
+
         if best_idx < 0 or best_eff_kz <= 0:
+            if body_kz_bonus > 0:
+                eff_sub_kz = min(INFANTRY_KZ_CAP, body_kz_bonus)
+                res_sub = resolve_armor_hit(dmg, eff_sub_kz, 999, 0)
+                ribs_extra = inj_debuffs.incoming_body_extra if (hit_zone != "head" and not res_sub.ricochet and res_sub.hp_damage > 0) else 0
+                hp_dmg = res_sub.hp_damage + ribs_extra
+                new_hp = max(0, char.hp - hp_dmg)
+                updated = self.update_field(user_id, char_id, "hp", new_hp)
+                inj_note = None
+                if check_injuries and updated is not None and not res_sub.ricochet and hp_dmg > 0:
+                    new_inj, inj_note = resolve_injury_on_hit(
+                        updated,
+                        hp_dmg,
+                        new_hp,
+                        hit_zone=hit_zone,
+                        damage_source=damage_source,
+                        is_crit=is_crit,
+                        had_zone_armor=False,
+                        rng=rng,
+                    )
+                    if new_inj != updated.injuries:
+                        updated = self.update_field(user_id, char_id, "injuries_json", dump_injuries(new_inj)) or updated
+                if res_sub.ricochet:
+                    msg = f"🛡 Подкожная броня (КЗ {eff_sub_kz}): рикошет <b>0</b> урона (бросок {dmg})!"
+                else:
+                    extra_s = f" (+{ribs_extra} от рёбер)" if ribs_extra else ""
+                    msg = (
+                        f"💥 Подкожная броня (КЗ {eff_sub_kz}) пробита — прошло <b>{hp_dmg}</b> урона{extra_s}! "
+                        f"HP: {char.hp} → <b>{new_hp}/{char.max_hp}</b>."
+                    )
+                if inj_note:
+                    msg += f"\n• {inj_note}"
+                return True, msg, updated
             ribs_extra = inj_debuffs.incoming_body_extra if (hit_zone != "head" and dmg > 0) else 0
             hp_dmg = dmg + ribs_extra
             new_hp = max(0, char.hp - hp_dmg)
@@ -4432,7 +5460,41 @@ class CharacterStore:
             return True, msg, updated
 
         armor = eq_items[best_idx]
-        res = resolve_armor_hit(dmg, armor.armor_kz, armor.durability, armor.max_durability)
+        if body_kz_bonus > 0:
+            # v2.2: apply subdermal Kevlar (+1 body KZ, capped at 7) AFTER durability halving
+            base_eff = effective_armor_kz(armor.armor_kz, armor.durability, armor.max_durability)
+            capped_eff = min(INFANTRY_KZ_CAP, base_eff + body_kz_bonus)
+            if dmg < capped_eff:
+                loss = 1 if armor.durability > 0 else 0
+                new_dur = max(0, armor.durability - loss)
+                res = ArmorHitResult(
+                    incoming_dmg=dmg,
+                    eff_kz=capped_eff,
+                    new_eff_kz=min(INFANTRY_KZ_CAP, effective_armor_kz(armor.armor_kz, new_dur, armor.max_durability) + body_kz_bonus),
+                    ricochet=True,
+                    penetrated=False,
+                    hp_damage=0,
+                    durability_loss=loss,
+                    new_durability=new_dur,
+                    max_durability=armor.max_durability,
+                )
+            else:
+                hp_d = max(1, dmg - capped_eff) if dmg > 0 else 0
+                loss = (3 if dmg >= capped_eff + 4 else 2) if armor.durability > 0 else 0
+                new_dur = max(0, armor.durability - loss)
+                res = ArmorHitResult(
+                    incoming_dmg=dmg,
+                    eff_kz=capped_eff,
+                    new_eff_kz=min(INFANTRY_KZ_CAP, effective_armor_kz(armor.armor_kz, new_dur, armor.max_durability) + body_kz_bonus),
+                    ricochet=False,
+                    penetrated=True,
+                    hp_damage=hp_d,
+                    durability_loss=loss,
+                    new_durability=new_dur,
+                    max_durability=armor.max_durability,
+                )
+        else:
+            res = resolve_armor_hit(dmg, armor.armor_kz, armor.durability, armor.max_durability)
         eq_items[best_idx] = InventoryItem.from_dict(
             {**armor.to_dict(), "durability": res.new_durability}
         )
@@ -4610,14 +5672,55 @@ class CharacterStore:
                 char,
             )
         target_bucket = (
-            "equipment" if tmpl.slot in ("weapon", "armor", "helmet", "clothing") else "backpack"
+            "equipment"
+            if tmpl.slot in ("weapon", "armor", "helmet", "clothing", "deck", "drone")
+            else "backpack"
         )
         self.update_field(user_id, char_id, "credits", char.credits - pack_cost)
-        updated = self.add_inventory_item(user_id, char_id, tmpl, bucket=target_bucket)
+        item_to_add = tmpl
+        unequipped_notes: list[str] = []
+        if target_bucket == "equipment" and tmpl.slot in ("armor", "helmet", "clothing", "deck", "drone"):
+            eq_list = list(char.equipment_items)
+            bp_list = list(char.inventory_items)
+            kept_eq: list[InventoryItem] = []
+            transferred_rig: list[dict[str, object] | None] = (
+                list(tmpl.rig_items) if tmpl.rig_slots > 0 else []
+            )
+            for old_it in eq_list:
+                if old_it.slot == tmpl.slot:
+                    if tmpl.slot == "clothing" and old_it.rig_items:
+                        old_slots = list(old_it.rig_items)
+                        for s_idx, raw_s in enumerate(old_slots):
+                            if raw_s is None:
+                                continue
+                            placed = False
+                            for n_idx in range(len(transferred_rig)):
+                                if transferred_rig[n_idx] is None:
+                                    transferred_rig[n_idx] = raw_s
+                                    placed = True
+                                    break
+                            if not placed:
+                                self._merge_item(bp_list, InventoryItem.from_dict(raw_s))
+                        old_it = InventoryItem.from_dict(
+                            {**old_it.to_dict(), "rig_items": [None] * old_it.rig_slots}
+                        )
+                    self._merge_item(bp_list, old_it)
+                    unequipped_notes.append(old_it.name)
+                else:
+                    kept_eq.append(old_it)
+            if tmpl.slot == "clothing" and tmpl.rig_slots > 0:
+                item_to_add = InventoryItem.from_dict(
+                    {**tmpl.to_dict(), "rig_items": transferred_rig}
+                )
+            if unequipped_notes:
+                self.update_field(user_id, char_id, "equipment", dump_inventory_data(kept_eq))
+                self.update_field(user_id, char_id, "inventory", dump_inventory_data(bp_list))
+        updated = self.add_inventory_item(user_id, char_id, item_to_add, bucket=target_bucket)
         dst_lbl = "Снаряжение" if target_bucket == "equipment" else "Рюкзак"
+        swap_note = f" (снято в Рюкзак: {', '.join(unequipped_notes)})" if unequipped_notes else ""
         return (
             True,
-            f"✅ Куплено: {tmpl.name} (-{pack_cost} кр.) → {dst_lbl}",
+            f"✅ Куплено: {tmpl.name} (-{pack_cost} кр.) → {dst_lbl}{swap_note}",
             updated,
         )
 
@@ -5119,6 +6222,48 @@ class CharacterStore:
         else:
             moved = src_items.pop(item_idx)
         dst_items = list(char.get_bucket_items(to_bucket))
+        if dst_col == "equipment" and (
+            moved.slot in ("armor", "helmet", "deck", "drone")
+            or (moved.slot == "clothing" and moved.rig_slots > 0)
+        ):
+            kept_dst: list[InventoryItem] = []
+            transferred_rig: list[dict[str, object] | None] = []
+            for ex in dst_items:
+                is_same_slot = (
+                    ex.slot == "clothing" and ex.rig_slots > 0
+                    if moved.slot == "clothing"
+                    else ex.slot == moved.slot
+                )
+                if is_same_slot:
+                    if moved.slot == "clothing" and ex.rig_items:
+                        transferred_rig.extend(
+                            it_r if isinstance(it_r, dict) else (it_r.to_dict() if it_r is not None else None)
+                            for it_r in ex.rig_items
+                        )
+                        ex = InventoryItem.from_dict({**ex.to_dict(), "rig_items": [None] * ex.rig_slots})
+                    self._merge_item(src_items, ex)
+                else:
+                    kept_dst.append(ex)
+            dst_items = kept_dst
+            if moved.slot == "clothing" and transferred_rig and moved.rig_slots > 0:
+                new_rig: list[dict[str, object] | None] = [
+                    it_r if isinstance(it_r, dict) else (it_r.to_dict() if it_r is not None else None)
+                    for it_r in moved.rig_items
+                ]
+                if len(new_rig) < moved.rig_slots:
+                    new_rig.extend([None] * (moved.rig_slots - len(new_rig)))
+                for r_val in transferred_rig:
+                    if r_val is None:
+                        continue
+                    placed = False
+                    for slot_i in range(moved.rig_slots):
+                        if new_rig[slot_i] is None:
+                            new_rig[slot_i] = r_val
+                            placed = True
+                            break
+                    if not placed:
+                        self._merge_item(src_items, InventoryItem.from_dict(r_val))
+                moved = InventoryItem.from_dict({**moved.to_dict(), "rig_items": new_rig[: moved.rig_slots]})
         self._merge_item(dst_items, moved)
         self.update_field(user_id, char_id, src_col, dump_inventory_data(src_items))
         return self.update_field(user_id, char_id, dst_col, dump_inventory_data(dst_items))
@@ -5223,7 +6368,7 @@ class CharacterStore:
             return False, "Не хватает материалов в схроне: " + ", ".join(missing), char
 
         inj = get_injury_debuffs(char.injuries)
-        int_mod = char.stats.get("Интеллект", 0) + inj.int_pen + inj.craft_pen
+        int_mod = get_effective_intellect(char) + inj.craft_pen + get_implant_totals(char.implants)["craft"]
         dc = get_craft_difficulty(recipe_key)
         d20 = int(roll_d20) if roll_d20 is not None else _CHAR_RNG.randint(1, 20)
         total = d20 + int_mod
@@ -5487,10 +6632,14 @@ class CharacterStore:
             return False, "Неизвестное улучшение для этого предмета.", char
         _, up_label, reqs = opt
 
+        if len(target.upgrades) >= UPGRADE_MAX_PER_ITEM:
+            return False, f"На предмет можно установить не более {UPGRADE_MAX_PER_ITEM} разных улучшений.", char
         if upgrade_key in target.upgrades:
             return False, "Это улучшение уже установлено на данный предмет.", char
-        if upgrade_key == "up_mag" and target.max_ammo <= 0:
-            return False, "У этого оружия нет магазина.", char
+        if upgrade_key == "up_plates" and target.armor_kz >= INFANTRY_KZ_CAP:
+            return False, f"Достигнут лимит КЗ пехотной брони (макс. КЗ {INFANTRY_KZ_CAP}).", char
+        if upgrade_key in ("up_mag", "up_sight", "up_barrel") and target.slot == "weapon" and target.max_ammo <= 0:
+            return False, "Это улучшение доступно только для огнестрельного оружия.", char
 
         # Do not consume the target item itself if it happens to have matching tags:
         # temporarily check available materials excluding target item!
@@ -5509,7 +6658,7 @@ class CharacterStore:
             return False, "Не хватает материалов в схроне: " + ", ".join(missing), char
 
         inj = get_injury_debuffs(char.injuries)
-        int_mod = char.stats.get("Интеллект", 0) + inj.int_pen + inj.craft_pen
+        int_mod = get_effective_intellect(char) + inj.craft_pen + get_implant_totals(char.implants)["craft"]
         dc = 12
         d20 = int(roll_d20) if roll_d20 is not None else _CHAR_RNG.randint(1, 20)
         total = d20 + int_mod
@@ -5580,7 +6729,7 @@ class CharacterStore:
         elif upgrade_key == "up_mag":
             bonus_ammo = max(3, target.max_ammo // 2)
             d["max_ammo"] = target.max_ammo + bonus_ammo
-            d["ammo"] = min(d["max_ammo"], target.ammo + bonus_ammo)
+            d["ammo"] = min(d["max_ammo"], target.ammo)
         elif upgrade_key == "up_plates":
             new_kz = target.armor_kz + 1
             new_max_dur = target.max_durability + 4
@@ -5672,7 +6821,7 @@ class CharacterStore:
             return False, "У персонажа нет активных травм.", char
         cha = get_effective_charisma(char)
         if target == "all":
-            raw_sum = sum(calc_injury_heal_price(int(v["sev"]), cha) for v in inj.values())
+            raw_sum = sum(calc_injury_heal_price(int(v["sev"]), cha, len(char.implants)) for v in inj.values())
             cost = max(1, round(raw_sum * 0.85)) if len(inj) > 1 else raw_sum
             if char.credits < cost:
                 return False, f"Недостаточно кредитов (нужно {cost} кр., есть {char.credits} кр.).", char
@@ -5682,7 +6831,7 @@ class CharacterStore:
 
         if target not in inj:
             return False, "Эта травма уже вылечена.", char
-        cost = calc_injury_heal_price(int(inj[target]["sev"]), cha)
+        cost = calc_injury_heal_price(int(inj[target]["sev"]), cha, len(char.implants))
         if char.credits < cost:
             return False, f"Недостаточно кредитов (нужно {cost} кр., есть {char.credits} кр.).", char
         del inj[target]
@@ -5860,6 +7009,12 @@ class CharacterStore:
         mod = _SHIP_MOD_MAP.get(mod_key)
         if mod is None:
             return False, "Неизвестный отсек.", char
+        if mod_key == "bridge":
+            return False, "Капитанский мостик всегда находится в первом (головном) отсеке.", char
+        if mod_key in _SHIP_NON_BUILDABLE_MODS:
+            return False, "Этот отсек нельзя построить вручную.", char
+        if slot_idx == 0:
+            return False, "Первый слот всегда занят капитанским мостиком.", char
         ship = parse_ship_data(char.ship_data)
         hull = int(ship["hull_level"])
         unlocked = int(SHIP_HULL_LEVELS[hull]["slots"])
@@ -5889,6 +7044,8 @@ class CharacterStore:
         if not (0 <= slot_idx < len(slots)) or slots[slot_idx] is None:
             return False, "Слот пуст.", char
         cur_mod = dict(slots[slot_idx])  # type: ignore[arg-type]
+        if cur_mod.get("broken"):
+            return False, "Отсек не работает — сначала почините его!", char
         cur_lvl = int(cur_mod.get("level", 1))
         if cur_lvl >= 3:
             return False, "Отсек уже максимального 3-го уровня!", char
@@ -5907,6 +7064,32 @@ class CharacterStore:
         updated = self.update_field(user_id, char_id, "ship_json", json.dumps(ship, ensure_ascii=False))
         return True, f"⬆️ {title} улучшен до Ур. {nxt_lvl}!", updated
 
+    def repair_ship_module(
+        self, user_id: int, char_id: int, slot_idx: int
+    ) -> tuple[bool, str, Character | None]:
+        char = self.get_character(user_id, char_id)
+        if char is None or not char.has_ship:
+            return False, "У персонажа нет доступа к кораблю.", char
+        ship = parse_ship_data(char.ship_data)
+        slots = list(ship["slots"])  # type: ignore[arg-type]
+        if not (0 <= slot_idx < len(slots)) or slots[slot_idx] is None:
+            return False, "Слот пуст.", char
+        cur_mod = dict(slots[slot_idx])  # type: ignore[arg-type]
+        if not cur_mod.get("broken"):
+            return False, "Этот отсек уже исправен.", char
+        mod_key = str(cur_mod["key"])
+        mod = _SHIP_MOD_MAP.get(mod_key)
+        title = mod[2] if mod else mod_key
+        mat_reqs = dict(mod[5]) if mod else {"транс_материя": 1}
+        ok, err = self._charge_ship_cost(char, 0, mat_reqs)
+        if not ok:
+            return False, err, char
+        cur_mod.pop("broken", None)
+        slots[slot_idx] = cur_mod
+        ship["slots"] = slots
+        updated = self.update_field(user_id, char_id, "ship_json", json.dumps(ship, ensure_ascii=False))
+        return True, f"🔧 Отсек «{title}» починен и теперь работает!", updated
+
     def remove_ship_module(
         self, user_id: int, char_id: int, slot_idx: int
     ) -> tuple[bool, str, Character | None]:
@@ -5914,6 +7097,8 @@ class CharacterStore:
         if char is None or not char.has_ship:
             return False, "У персонажа нет доступа к кораблю.", char
         ship = parse_ship_data(char.ship_data)
+        if slot_idx == 0:
+            return False, "Капитанский мостик в головном отсеке нельзя разобрать.", char
         slots = list(ship["slots"])  # type: ignore[arg-type]
         if not (0 <= slot_idx < len(slots)) or slots[slot_idx] is None:
             return False, "В этом слоте и так пусто.", char
@@ -5998,30 +7183,278 @@ class CharacterStore:
             self.update_field(user_id, char_id, "hp", new_hp)
 
         cured_names: list[str] = []
+        cost_notes: list[str] = []
+        stash_list = list(char.stash_items)
+        stash_changed = False
+        cur_credits = char.credits
         if inj:
-            # All levels cure light injuries; Lv2 also cures 1 heavy; Lv3 cures all
+            # All levels cure light injuries free; Lv2+ cures heavy injuries for #медицина ×2 or 50% surgeon price
             for pk in list(inj.keys()):
-                if med_lvl >= 3 or int(inj[pk]["sev"]) <= 1:
+                if int(inj[pk]["sev"]) <= 1:
                     _, ic, ttl, _, _ = INJURY_PARTS[pk]
                     cured_names.append(f"{ic} {ttl}")
                     del inj[pk]
-            if med_lvl == 2:
+            if med_lvl >= 2:
                 heavy_keys = [pk for pk, v in inj.items() if int(v["sev"]) >= 2]
-                if heavy_keys:
-                    pk = heavy_keys[0]
+                if med_lvl == 2:
+                    heavy_keys = heavy_keys[:1]
+                for pk in heavy_keys:
+                    if self._consume_stash_materials(stash_list, {"медицина": 2}):
+                        stash_changed = True
+                        cost_notes.append("-#медицина ×2")
+                    else:
+                        half_p = max(1, round(calc_implant_surgeon_price(SURGEON_HEAL_PRICES[2], get_effective_charisma(char), len(char.implants)) * 0.5))
+                        if cur_credits < half_p:
+                            cost_notes.append(f"пропущена тяжёлая травма (нужно #медицина ×2 или {half_p} кр.)")
+                            continue
+                        cur_credits -= half_p
+                        cost_notes.append(f"-{half_p} кр.")
                     _, ic, ttl, _, _ = INJURY_PARTS[pk]
                     cured_names.append(f"{ic} {ttl}")
                     del inj[pk]
 
+        if stash_changed:
+            self.update_field(user_id, char_id, "stash", dump_inventory_data(stash_list))
+        if cur_credits != char.credits:
+            self.update_field(user_id, char_id, "credits", cur_credits)
         updated = self.update_field(user_id, char_id, "injuries_json", dump_injuries(inj))
         bits: list[str] = []
         if new_hp > char.hp:
             bits.append(f"+{new_hp - char.hp} HP → {new_hp}/{char.max_hp}")
         if cured_names:
             bits.append("вылечено: " + ", ".join(cured_names))
+        if cost_notes:
+            bits.append(", ".join(cost_notes))
         if not bits:
             return False, "🏥 Медблок Ур.1 не лечит тяжёлые травмы — улучшите до Ур.2+ или обратитесь к хирургу.", char
         return True, f"🏥 Медблок Ур.{med_lvl}: " + "; ".join(bits) + "!", updated
+
+    @staticmethod
+    def _validate_implant_install(char: Character, implant_key: str) -> str | None:
+        """Return an error string if the implant cannot be installed on char, else None."""
+        meta = IMPLANTS_CATALOG.get(implant_key)
+        if meta is None:
+            return "Неизвестный имплант."
+        imp_name, zone_key, _, _, _ = meta
+        cur_imp = list(char.implants)
+        if implant_key in cur_imp:
+            return f"Имплант «{imp_name}» уже установлен."
+        for ek in cur_imp:
+            if IMPLANTS_CATALOG[ek][1] == zone_key:
+                return f"Зона «{IMPLANT_ZONES[zone_key]}» уже занята имплантом «{IMPLANTS_CATALOG[ek][0]}»."
+        slot_lim = get_implant_slots_limit(char.stats.get("Телосложение", 0))
+        if len(cur_imp) >= slot_lim:
+            return f"Достигнут лимит Кибернагрузки ({len(cur_imp)}/{slot_lim} при текущем Телосложении)."
+        return None
+
+    def _apply_installed_implant(
+        self,
+        user_id: int,
+        char: Character,
+        implant_key: str,
+    ) -> Character | None:
+        """Persist a newly installed implant and apply its max HP bonus if any."""
+        _, _, _, _, bonuses = IMPLANTS_CATALOG[implant_key]
+        cur_imp = list(char.implants)
+        cur_imp.append(implant_key)
+        updated = self.update_field(
+            user_id, char.id, "implants_json", json.dumps(cur_imp, ensure_ascii=False)
+        )
+        hp_bonus = int(bonuses.get("hp", 0))
+        if hp_bonus > 0 and updated is not None:
+            self.update_field(user_id, char.id, "max_hp", updated.max_hp + hp_bonus)
+            updated = self.update_field(user_id, char.id, "hp", updated.hp + hp_bonus)
+        return updated
+
+    def install_implant(
+        self,
+        user_id: int,
+        char_id: int,
+        implant_key: str,
+        *,
+        use_medbay: bool = False,
+        roll_d20: int | None = None,
+    ) -> tuple[bool, str, Character | None]:
+        """Install a cybernetic implant via Shop Surgeon or Corvette Medbay Lv.2+."""
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        err = self._validate_implant_install(char, implant_key)
+        if err is not None:
+            return False, err, char
+        imp_name, _, base_price, _, _ = IMPLANTS_CATALOG[implant_key]
+        cur_imp = list(char.implants)
+
+        cha = get_effective_charisma(char)
+        full_price = calc_implant_surgeon_price(base_price, cha, len(cur_imp))
+        if use_medbay:
+            if not char.has_ship:
+                return False, "Нет доступа к корвету.", char
+            med_lvl = get_ship_medbay_level(char)
+            if med_lvl < 2:
+                return False, "Нужен 🏥 Медблок Ур. 2+ для установки имплантов.", char
+            half_price = max(1, round(full_price * 0.5))
+            stash_list = list(char.stash_items)
+            used_mats = self._consume_stash_materials(stash_list, {"медицина": 2})
+            if not used_mats and char.credits < half_price:
+                return False, f"Нужно #медицина ×2 в схроне или {half_price} кр. (50% цены).", char
+            d20 = int(roll_d20) if roll_d20 is not None else _CHAR_RNG.randint(1, 20)
+            int_mod = get_effective_intellect(char)
+            total = d20 + int_mod
+            if d20 == 1 or (d20 != 20 and total < 12):
+                if used_mats:
+                    self.update_field(user_id, char_id, "stash", dump_inventory_data(stash_list))
+                else:
+                    self.update_field(user_id, char_id, "credits", char.credits - half_price)
+                return False, f"❌ Провал установки 🎲 1d20({d20}){int_mod:+d}={total} < СЛ 12!", char
+            if used_mats:
+                self.update_field(user_id, char_id, "stash", dump_inventory_data(stash_list))
+                pay_note = "-#медицина ×2"
+            else:
+                self.update_field(user_id, char_id, "credits", char.credits - half_price)
+                pay_note = f"-{half_price} кр."
+        else:
+            if char.credits < full_price:
+                return False, f"Недостаточно кредитов! Нужно {full_price} кр., у вас {char.credits} кр.", char
+            self.update_field(user_id, char_id, "credits", char.credits - full_price)
+            pay_note = f"-{full_price} кр."
+
+        updated = self._apply_installed_implant(user_id, char, implant_key)
+        return True, f"🧬 Имплант «{imp_name}» установлен ({pay_note})!", updated
+
+    def install_crafted_implant(
+        self,
+        user_id: int,
+        char_id: int,
+        bucket: str,
+        item_idx: int,
+    ) -> tuple[bool, str, Character | None]:
+        """Install a crafted implant item from stash or backpack using the ship's medbay."""
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        if bucket not in ("stash", "backpack"):
+            return False, "Установить имплант можно только из Схрона или Рюкзака.", char
+        items = list(char.get_bucket_items(bucket))
+        if not (0 <= item_idx < len(items)):
+            return False, "Имплант не найден в инвентаре.", char
+        it = items[item_idx]
+        implant_key = get_implant_key_from_item(it)
+        if implant_key is None:
+            return False, "Этот предмет не является имплантом.", char
+        if get_ship_medbay_level(char) < 1:
+            return False, "Для установки импланта нужен 🏥 Медблок на корабле.", char
+        err = self._validate_implant_install(char, implant_key)
+        if err is not None:
+            return False, err, char
+
+        if it.qty > 1:
+            items[item_idx] = InventoryItem.from_dict({**it.to_dict(), "qty": it.qty - 1})
+        else:
+            items.pop(item_idx)
+        self.update_field(user_id, char_id, self._bucket_column(bucket), dump_inventory_data(items))
+        updated = self._apply_installed_implant(user_id, char, implant_key)
+        imp_name = IMPLANTS_CATALOG[implant_key][0]
+        return True, f"🧬 Имплант «{imp_name}» установлен в 🏥 Медблоке!", updated
+
+    def remove_implant(self, user_id: int, char_id: int, implant_key: str) -> tuple[bool, str, Character | None]:
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        cur_imp = list(char.implants)
+        if implant_key not in cur_imp:
+            return False, "Этот имплант не установлен.", char
+        cur_imp.remove(implant_key)
+        meta = IMPLANTS_CATALOG[implant_key]
+        updated = self.update_field(user_id, char_id, "implants_json", json.dumps(cur_imp, ensure_ascii=False))
+        hp_bonus = int(meta[4].get("hp", 0))
+        if hp_bonus > 0 and updated is not None:
+            new_max = max(8, updated.max_hp - hp_bonus)
+            self.update_field(user_id, char_id, "max_hp", new_max)
+            updated = self.update_field(user_id, char_id, "hp", min(new_max, updated.hp))
+        return True, f"🧬 Имплант «{meta[0]}» удалён.", updated
+
+    def install_mech_module(self, user_id: int, char_id: int, mod_key: str) -> tuple[bool, str, Character | None]:
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        meta = MECH_MODULES.get(mod_key)
+        if meta is None:
+            return False, "Неизвестный модуль меха.", char
+        slot_key, title, _, base_price, _, _ = meta
+        cha = min(SHOP_CHA_CAP, get_effective_charisma(char))
+        cost = calc_shop_buy_price(base_price, cha)
+        if char.credits < cost:
+            return False, f"Недостаточно кредитов! Нужно {cost} кр., у вас {char.credits} кр.", char
+        mech = parse_mech_data(char.mech_data)
+        if slot_key != "chassis" and not mech.get("chassis"):
+            return False, "Сначала установите Корпус (шасси) меха!", char
+        if mech.get("chassis") == "ch_exo" and (slot_key in ("actuators", "weapons") or mod_key == "ms_seal"):
+            return (
+                False,
+                "Экзо-рама МК-1 не поддерживает приводы, бортовое оружие и герметизацию (нужен скафандр «Бастион» или Лёгкий мех).",
+                char,
+            )
+        mech[slot_key] = mod_key
+        if mod_key == "ch_exo":
+            mech["actuators"] = ""
+            mech["weapons"] = ""
+            if mech.get("systems") == "ms_seal":
+                mech["systems"] = ""
+        eff = get_mech_effective_stats(char, mech)
+        if eff is not None:
+            if slot_key == "chassis":
+                mech["hp"] = eff["max_hp"]
+                mech["pb"] = eff["max_pb"]
+            else:
+                mech["hp"] = min(int(eff["max_hp"]), int(mech["hp"]))
+                mech["pb"] = min(int(eff["max_pb"]), int(mech["pb"]))
+        self.update_field(user_id, char_id, "credits", char.credits - cost)
+        updated = self.update_field(user_id, char_id, "mech_json", json.dumps(mech, ensure_ascii=False))
+        return True, f"🤖 Установлен модуль «{title}» (-{cost} кр.)!", updated
+
+    def repair_mech(self, user_id: int, char_id: int, use_workshop: bool = False) -> tuple[bool, str, Character | None]:
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return False, "Персонаж не найден.", None
+        eff = get_mech_effective_stats(char)
+        if eff is None:
+            return False, "У персонажа нет собранного меха.", char
+        if int(eff["hp"]) >= int(eff["max_hp"]) and int(eff["pb"]) >= int(eff["max_pb"]):
+            return False, "Мех уже в идеальном состоянии.", char
+        if use_workshop:
+            if not char.has_ship:
+                return False, "Нет доступа к корвету.", char
+            ship = parse_ship_data(char.ship_data)
+            ws_lvl = max(
+                (int(s.get("level", 1)) for s in ship["slots"] if isinstance(s, dict) and s.get("key") == "workshop"),  # type: ignore[union-attr]
+                default=0,
+            )
+            if ws_lvl < 2:
+                return False, "Нужна 🔧 Мастерская Ур. 2+ на корвете.", char
+            reqs = {"металл": 2, "электроника": 1}
+        else:
+            reqs = {"металл": 3, "титан": 1, "электроника": 1}
+        stash_list = list(char.stash_items)
+        if not self._consume_stash_materials(stash_list, reqs):
+            need_s = ", ".join(f"#{k} ×{v}" for k, v in reqs.items())
+            return False, f"Не хватает материалов в схроне для ремонта меха: {need_s}.", char
+        mech = parse_mech_data(char.mech_data)
+        mech["hp"] = eff["max_hp"]
+        mech["pb"] = eff["max_pb"]
+        self.update_field(user_id, char_id, "stash", dump_inventory_data(stash_list))
+        updated = self.update_field(user_id, char_id, "mech_json", json.dumps(mech, ensure_ascii=False))
+        spent_s = ", ".join(f"#{k} ×{v}" for k, v in reqs.items())
+        return True, f"🤖 Мех полностью отремонтирован ({spent_s})!", updated
+
+    def set_mech_hp_pb(self, user_id: int, char_id: int, hp: int, pb: int) -> Character | None:
+        char = self.get_character(user_id, char_id)
+        if char is None:
+            return None
+        mech = parse_mech_data(char.mech_data)
+        mech["hp"] = max(0, int(hp))
+        mech["pb"] = max(0, int(pb))
+        return self.update_field(user_id, char_id, "mech_json", json.dumps(mech, ensure_ascii=False))
 
 
 TAKE_CB_PREFIX = "take:"
@@ -6868,7 +8301,8 @@ class AttackStore:
                 shot_row.append((f"💥 Очередь (-{burst_cost})", f"{WPN_SHOT_CB_PREFIX}{attack_id}:{burst_cost}"))
             if allow_auto:
                 shot_row.append((f"🔥 Авто (-{auto_cost})", f"{WPN_SHOT_CB_PREFIX}{attack_id}:{auto_cost}"))
-            if allow_single:
+            wpn_label_l = (str(row["weapon_name"]) if "weapon_name" in keys else base_html).lower()
+            if allow_single and not any(kw in wpn_label_l for kw in ("дробовик", "ружь", "обрез")):
                 shot_row.append(("💀 В голову (-1)", f"{WPN_SHOT_CB_PREFIX}{attack_id}:1:h"))
             if shot_row:
                 rows.append(shot_row)
@@ -6917,16 +8351,33 @@ class AttackStore:
             if headshot and inj.block_aim_head:
                 conn.execute("ROLLBACK")
                 return False, "⚠️ Травма глаз или пальцев не позволяет целиться в голову!", None, None
+            if headshot and (weapon.max_ammo <= 0 or is_shotgun_weapon(weapon)):
+                conn.execute("ROLLBACK")
+                return False, "⚠️ Прицел в голову недоступен для дробовиков и ближнего боя.", None, None
             auto_c = int(fresh["auto_cost"]) if "auto_cost" in fresh.keys() else 8
             is_auto = cost >= auto_c and cost > 1 and not headshot
             is_burst = cost > 1 and not is_auto and not headshot
-            mode_mod = -4 if headshot else (-2 if is_auto else (-1 if is_burst else 0))
-            reaction = updated_char.stats.get("Реакция", 0) if updated_char is not None else 0
-            wpn_bonus = _extract_simple_weapon_bonus(weapon.attack_expr) or 0
-            inj_atk = inj.atk_pen + (inj.aim_head_pen if headshot else 0) + (
-                inj.two_handed_atk_pen if is_two_handed_weapon(weapon) else 0
+            mode_mod = -5 if headshot else (-2 if is_auto else (-1 if is_burst else 0))
+            reaction = min(
+                COMBAT_REACTION_CAP,
+                updated_char.stats.get("Реакция", 0) if updated_char is not None else 0,
             )
-            tot_mod = reaction + wpn_bonus + mode_mod + inj_atk
+            strength = get_effective_strength(updated_char) if updated_char is not None else 0
+            if weapon.max_ammo <= 0:
+                base_stat = strength if is_heavy_melee_weapon(weapon) else max(reaction, strength)
+            else:
+                base_stat = reaction
+            wpn_bonus = _extract_simple_weapon_bonus(weapon.attack_expr) or 0
+            if is_auto and is_lmg_weapon(weapon):
+                heavy_str_pen = -1 if strength <= 0 else 0
+            else:
+                heavy_str_pen = -1 if (strength < 0 and is_two_handed_weapon(weapon)) else 0
+            inj_atk = (
+                inj.atk_pen
+                + (inj.aim_head_pen if headshot else 0)
+                + (inj.two_handed_atk_pen if is_two_handed_weapon(weapon) else 0)
+            )
+            tot_mod = base_stat + wpn_bonus + mode_mod + inj_atk + heavy_str_pen
             atk_expr = f"1d20+{tot_mod}" if tot_mod > 0 else (f"1d20{tot_mod}" if tot_mod < 0 else "1d20")
             atk_res = roll_expression(atk_expr, rng=rng)
             if atk_res.is_d20_fumble:
@@ -7333,11 +8784,15 @@ class CharacterFlow:
         ]
         rows = [stat_row_1, stat_row_2, inv_row, combat_row]
         extra_row: list[tuple[str, str]] = [
-            ("⚡ Восст. энергию", f"{CHAR_CB_PREFIX}restenergy:{char.id}")
+            ("⚡ Восст. энергию", f"{CHAR_CB_PREFIX}restenergy:{char.id}"),
+            ("🧬 Импланты", f"{CHAR_CB_PREFIX}implants:{char.id}:0"),
+            ("🤖 Мех", f"{CHAR_CB_PREFIX}mech:{char.id}"),
         ]
         if char.has_ship:
             extra_row.append(("🚀 Корабль", f"{CHAR_CB_PREFIX}ship:{char.id}"))
-        rows.append(extra_row)
+        rows.append(extra_row[:2])
+        if len(extra_row) > 2:
+            rows.append(extra_row[2:])
         rows.append(actions_row)
         return rows
 
@@ -7487,7 +8942,8 @@ class CharacterFlow:
                     f"🛡 Порог (КЗ): <b>{eff_kz}/{it.armor_kz}</b> • Прочность: <b>{it.durability}/{it.max_durability}</b>"
                 )
             else:
-                lines.append(f"🛡 Защита: <i>{html.escape(it.armor_def)}</i>")
+                lbl = "🧥 Свойства" if it.slot == "clothing" else "🛡 Защита"
+                lines.append(f"{lbl}: <i>{html.escape(it.armor_def)}</i>")
         if it.upgrades:
             up_labels = []
             for uk in it.upgrades:
@@ -7553,7 +9009,8 @@ class CharacterFlow:
                 slot_btns.append((lbl, f"{CHAR_CB_PREFIX}rigslot:{char.id}:{item_idx}:{s_i}"))
             rows.append(slot_btns)
         elif bucket == "equipment" and (it.slot in ("armor", "helmet", "clothing") or it.armor_kz > 0):
-            arm_row = [("🛡 Защита", f"{CHAR_CB_PREFIX}invedit:{char.id}:{b_code}:{item_idx}:armor_def")]
+            arm_lbl = "🧥 Свойства" if it.slot == "clothing" else "🛡 Защита"
+            arm_row = [(arm_lbl, f"{CHAR_CB_PREFIX}invedit:{char.id}:{b_code}:{item_idx}:armor_def")]
             if it.max_durability > 0 and it.durability < it.max_durability:
                 arm_row.append(("🔧 Починить (+ПБ)", f"{CHAR_CB_PREFIX}armorfix:{char.id}:{item_idx}"))
             rows.append(arm_row)
@@ -7570,6 +9027,8 @@ class CharacterFlow:
             ) and "ремнабор" not in it.name.lower()
             if is_med_item:
                 rows.append([("🩹 Применить", f"{CHAR_CB_PREFIX}usemed:{char.id}:{b_code}:{item_idx}")])
+            if get_implant_key_from_item(it) is not None:
+                rows.append([("🧬 Установить (🏥 Медблок)", f"{CHAR_CB_PREFIX}impuse:{char.id}:{b_code}:{item_idx}:inv")])
 
         if bucket == "stash":
             if it.slot in ("weapon", "mag", "armor", "helmet"):
@@ -7867,6 +9326,12 @@ class CharacterFlow:
             lines.append(f"🧰 Материалы в схроне: {mats_str}")
         else:
             lines.append("🧰 В схроне пока нет материалов с тегами (#металл, #ткань и т.д.).")
+        if cat == "implants":
+            med_lvl = get_ship_medbay_level(char)
+            if med_lvl >= 1:
+                lines.append(f"🏥 Медблок на корабле: <b>Ур. {med_lvl}</b> — скрафченные импланты можно установить")
+            else:
+                lines.append("🏥 Медблок на корабле: <b>отсутствует</b> (для установки нужен медотсек)")
         lines.append("")
 
         rows: list[list[tuple[str, str]]] = [
@@ -7928,6 +9393,8 @@ class CharacterFlow:
             q_row = [("🎒 В рюкзак: " + c_name[:14], f"{CHAR_CB_PREFIX}craftmove:{char.id}:{c_idx}:b")]
             if c_slot in ("weapon", "armor", "helmet", "clothing"):
                 q_row.append(("⚔️ Сразу надеть", f"{CHAR_CB_PREFIX}craftmove:{char.id}:{c_idx}:e"))
+            elif c_slot == "implant":
+                q_row.append(("🧬 Установить", f"{CHAR_CB_PREFIX}impuse:{char.id}:s:{c_idx}:craft"))
             rows.append(q_row)
 
         rows.append(
@@ -8027,7 +9494,7 @@ class CharacterFlow:
         has_armory = False
         mod_map = {m[0]: m for m in SHIP_MODULES}
         for s in slots[:unlocked]:
-            if isinstance(s, dict):
+            if isinstance(s, dict) and not s.get("broken"):
                 k = str(s.get("key"))
                 lvl = int(s.get("level", 1))
                 if k == "reactor":
@@ -8066,8 +9533,10 @@ class CharacterFlow:
                 mod = mod_map.get(k)
                 title = mod[2] if mod else k
                 desc = mod[3] if mod else ""
-                lines.append(f"  {idx + 1}. <b>{html.escape(title)} (Ур. {lvl}/3)</b> — <i>{html.escape(desc)}</i>")
-                slot_btns.append((f"⚙️ {idx + 1}. {title[:12]}", f"{CHAR_CB_PREFIX}shipslot:{char.id}:{idx}"))
+                broken_badge = " ⚠️ <b>[НЕ РАБОТАЕТ]</b>" if s.get("broken") else ""
+                lines.append(f"  {idx + 1}. <b>{html.escape(title)} (Ур. {lvl}/3)</b>{broken_badge} — <i>{html.escape(desc)}</i>")
+                btn_icon = "🔧" if s.get("broken") else "⚙️"
+                slot_btns.append((f"{btn_icon} {idx + 1}. {title[:12]}", f"{CHAR_CB_PREFIX}shipslot:{char.id}:{idx}"))
 
         rows: list[list[tuple[str, str]]] = []
         for i in range(0, len(slot_btns), 2):
@@ -8112,6 +9581,135 @@ class CharacterFlow:
             alert_text=alert_text,
         )
 
+    def build_implants_action(
+        self,
+        char: Character,
+        use_medbay: bool = False,
+        alert_text: str | None = None,
+        edit_current: bool = True,
+    ) -> BotAction:
+        con = char.stats.get("Телосложение", 0)
+        slot_lim = get_implant_slots_limit(con)
+        cha = get_effective_charisma(char)
+        cur_imp = list(char.implants)
+        med_lvl = 0
+        if char.has_ship:
+            ship = parse_ship_data(char.ship_data)
+            med_lvl = max(
+                (int(s.get("level", 1)) for s in ship["slots"] if isinstance(s, dict) and s.get("key") == "medbay"),  # type: ignore[union-attr]
+                default=0,
+            )
+        lines = [
+            f"🧬 <b>Импланты — {html.escape(char.name)}</b>",
+            f"Кибернагрузка: <b>{len(cur_imp)}/{slot_lim}</b> слотов (Тел {con:+d}) | 💰 {char.credits} кр.",
+            f"<i>Режим: {'🏥 Медблок Корвета (#медицина ×2 или 50% цены, СЛ 12)' if use_medbay else '🩺 Хирург в магазине (+10% за каждый имплант)'}</i>",
+            "",
+        ]
+        if cur_imp:
+            lines.append("<b>Установлено:</b>")
+            for k in cur_imp:
+                nm, zk, _, desc, _ = IMPLANTS_CATALOG[k]
+                lines.append(f"• {IMPLANT_ZONES[zk]}: <b>{html.escape(nm)}</b> — {html.escape(desc)}")
+        else:
+            lines.append("<i>Установленных имплантов нет.</i>")
+        lines.append("")
+        lines.append("<b>Каталог имплантов:</b>")
+
+        rows: list[list[tuple[str, str]]] = []
+        if med_lvl >= 2:
+            rows.append([
+                (
+                    f"{'✅ ' if not use_medbay else ''}🩺 Хирург",
+                    f"{CHAR_CB_PREFIX}implants:{char.id}:0",
+                ),
+                (
+                    f"{'✅ ' if use_medbay else ''}🏥 Медблок (50%/#мед×2)",
+                    f"{CHAR_CB_PREFIX}implants:{char.id}:1",
+                ),
+            ])
+        for k, (nm, zk, base_p, desc, _) in IMPLANTS_CATALOG.items():
+            full_p = calc_implant_surgeon_price(base_p, cha, len(cur_imp))
+            eff_p = max(1, round(full_p * 0.5)) if use_medbay else full_p
+            if k in cur_imp:
+                rows.append([(f"🗑 Удалить: {nm}", f"{CHAR_CB_PREFIX}imprem:{char.id}:{k}:{1 if use_medbay else 0}")])
+            else:
+                lines.append(f"• {IMPLANT_ZONES[zk]} — <b>{html.escape(nm)}</b> ({eff_p} кр.): {html.escape(desc)}")
+                rows.append([(f"➕ {nm} ({eff_p} кр.)", f"{CHAR_CB_PREFIX}impinst:{char.id}:{k}:{1 if use_medbay else 0}")])
+        for bucket_name, b_code, b_lbl in (("stash", "s", "Схрон"), ("backpack", "b", "Рюкзак")):
+            for idx, st_it in enumerate(char.get_bucket_items(bucket_name)):
+                imp_k = get_implant_key_from_item(st_it)
+                if imp_k is not None and imp_k not in cur_imp:
+                    rows.append([
+                        (
+                            f"🧬 Установить ({b_lbl}): {st_it.name[:16]}",
+                            f"{CHAR_CB_PREFIX}impuse:{char.id}:{b_code}:{idx}:imp",
+                        )
+                    ])
+        rows.append([("🪪 К персонажу", f"{CHAR_CB_PREFIX}view:{char.id}")])
+        return BotAction(text="\n".join(lines), keyboard_rows=rows, edit_current=edit_current, alert_text=alert_text)
+
+    def build_mech_action(
+        self,
+        char: Character,
+        alert_text: str | None = None,
+        edit_current: bool = True,
+    ) -> BotAction:
+        mech = parse_mech_data(char.mech_data)
+        eff = get_mech_effective_stats(char, mech)
+        lines = [f"🤖 <b>Ангар меха — {html.escape(char.name)}</b> (💰 {char.credits} кр.)", ""]
+        if eff is None:
+            lines.append("<i>Шасси не установлено. Установите Корпус, чтобы собрать экзоскелет или мех.</i>")
+        else:
+            cls_lbl = {"exo": "Экзоскелет", "suit": "Боевой костюм", "light_mech": "Лёгкий мех"}.get(
+                str(eff["mech_class"]), "Мех"
+            )
+            lines.extend([
+                f"Класс: <b>{cls_lbl}</b> «{html.escape(str(eff['name']))}»",
+                f"❤️ HP корпуса: <b>{eff['hp']}/{eff['max_hp']}</b> | 🛡 КЗ: <b>{eff['kz']}</b> (ПБ {eff['pb']}/{eff['max_pb']})",
+                f"💪 Сила в мехе: <b>{int(eff['str']):+d}</b> | ⚡ Реакция: <b>{int(eff['rea']):+d}</b>",
+            ])
+        lines.append("")
+        rows: list[list[tuple[str, str]]] = []
+        slot_btns: list[tuple[str, str]] = []
+        for sk, slbl in MECH_SLOTS:
+            mk = str(mech.get(sk) or "")
+            m_title = MECH_MODULES[mk][1] if mk in MECH_MODULES else "Пусто"
+            lines.append(f"• {slbl}: <b>{html.escape(m_title)}</b>")
+            slot_btns.append((slbl, f"{CHAR_CB_PREFIX}mechslot:{char.id}:{sk}"))
+        for i in range(0, len(slot_btns), 2):
+            rows.append(slot_btns[i : i + 2])
+        if eff is not None and (int(eff["hp"]) < int(eff["max_hp"]) or int(eff["pb"]) < int(eff["max_pb"])):
+            rep_row = [("🔧 Починить в поле (#мет×3, #тит×1, #эл×1)", f"{CHAR_CB_PREFIX}mechrepair:{char.id}:0")]
+            if char.has_ship:
+                rep_row.append(("🚀 Мастерская корвета (#мет×2, #эл×1)", f"{CHAR_CB_PREFIX}mechrepair:{char.id}:1"))
+            rows.append(rep_row)
+        rows.append([("🪪 К персонажу", f"{CHAR_CB_PREFIX}view:{char.id}")])
+        return BotAction(text="\n".join(lines), keyboard_rows=rows, edit_current=edit_current, alert_text=alert_text)
+
+    def build_mech_slot_action(
+        self,
+        char: Character,
+        slot_key: str,
+        alert_text: str | None = None,
+        edit_current: bool = True,
+    ) -> BotAction:
+        cha = get_effective_charisma(char)
+        mech = parse_mech_data(char.mech_data)
+        slbl = dict(MECH_SLOTS).get(slot_key, slot_key)
+        lines = [f"🤖 <b>Слот меха: {slbl}</b> (💰 {char.credits} кр.)", ""]
+        rows: list[list[tuple[str, str]]] = []
+        cur_k = str(mech.get(slot_key) or "")
+        for mk, (sk, title, _, base_p, _, desc) in MECH_MODULES.items():
+            if sk != slot_key:
+                continue
+            price = calc_shop_buy_price(base_p, cha)
+            mark = "✅ " if mk == cur_k else ""
+            lines.append(f"• {mark}<b>{html.escape(title)}</b> ({price} кр.) — {html.escape(desc)}")
+            if mk != cur_k:
+                rows.append([(f"Установить {title} ({price} кр.)", f"{CHAR_CB_PREFIX}mechmod:{char.id}:{mk}")])
+        rows.append([("⬅️ Назад к меху", f"{CHAR_CB_PREFIX}mech:{char.id}")])
+        return BotAction(text="\n".join(lines), keyboard_rows=rows, edit_current=edit_current, alert_text=alert_text)
+
     def build_ship_slot_action(
         self,
         char: Character,
@@ -8137,6 +9735,8 @@ class CharacterFlow:
                 "",
             ]
             for m_key, _, title, desc, cred, reqs in SHIP_MODULES:
+                if m_key in ("bridge", "palimpsest"):
+                    continue
                 can = char.credits >= cred and all(avail.get(m, 0) >= n for m, n in reqs.items())
                 icon = "✅" if can else "🔒"
                 req_s = ", ".join(f"#{m} {avail.get(m, 0)}/{n}" for m, n in reqs.items())
@@ -8153,7 +9753,16 @@ class CharacterFlow:
                 f"<i>{html.escape(desc)}</i>",
                 f"💰 Баланс: <b>{char.credits} кр.</b>",
             ]
-            if lvl < 3 and mod is not None:
+            if cur.get("broken"):
+                req_mats = dict(mod[5]) if mod is not None else {"транс_материя": 1}
+                can_fix = all(avail.get(m, 0) >= n for m, n in req_mats.items())
+                fix_icon = "✅" if can_fix else "🔒"
+                req_s = ", ".join(f"#{m} {avail.get(m, 0)}/{n}" for m, n in req_mats.items())
+                lines.append("")
+                lines.append("⚠️ <b>Состояние: Не работает</b>")
+                lines.append(f"🔧 <b>Починка:</b> {req_s}")
+                rows.append([(f"{fix_icon} Починить ({req_s})", f"{CHAR_CB_PREFIX}shipmodfix:{char.id}:{slot_idx}")])
+            elif lvl < 3 and mod is not None:
                 nxt = lvl + 1
                 cred_cost = mod[4] * nxt
                 mat_reqs = {m: v + (nxt - 1) for m, v in mod[5].items()}
@@ -8161,7 +9770,8 @@ class CharacterFlow:
                 lines.append("")
                 lines.append(f"⬆️ <b>Улучшение до Ур. {nxt}:</b> {cred_cost} кр., {req_s}")
                 rows.append([(f"⬆️ Улучшить до Ур. {nxt}", f"{CHAR_CB_PREFIX}shipmodup:{char.id}:{slot_idx}")])
-            rows.append([("♻️ Разобрать / заменить отсек", f"{CHAR_CB_PREFIX}shipmoddel:{char.id}:{slot_idx}")])
+            if slot_idx != 0 and m_key != "bridge":
+                rows.append([("♻️ Разобрать / заменить отсек", f"{CHAR_CB_PREFIX}shipmoddel:{char.id}:{slot_idx}")])
 
         rows.append([("⬅️ Назад к кораблю", f"{CHAR_CB_PREFIX}ship:{char.id}")])
         return BotAction(
@@ -8406,6 +10016,7 @@ class CharacterFlow:
                     ammo=max(0, max_ammo),
                     max_ammo=max(0, max_ammo),
                     burst_cost=3,
+                    auto_cost=8 if "пулем" in w_name.lower() else 6,
                 ),
                 bucket="equipment",
             )
@@ -9032,10 +10643,11 @@ class CharacterFlow:
                 return BotAction(
                     text=(
                         "🧥 <b>Добавление одежды / разгрузки</b>\n"
-                        "Формат: <code>Название | описание | цена | слотов</code>\n"
+                        "Формат: <code>Название | описание или бонус | цена | слотов</code>\n"
+                        "Бонусы вроде <code>+1 к инициативе</code>, <code>+1 к поиску лута</code>, <code>+1 к уклонению</code>, <code>+1 к атаке</code> учитываются автоматически.\n"
                         "Примеры:\n"
                         "• <code>Разгрузка | 3 подсумка | 120 | 3</code>\n"
-                        "• <code>Плащ сталкера | С карманами | 45</code>"
+                        "• <code>Наушники | +1 к инициативе | 100</code>"
                     ),
                     keyboard_rows=[
                         [("🦺 Быстро: Разгрузка (3 слота)", f"{CHAR_CB_PREFIX}invaddslot:{char_id}:rig")],
@@ -9558,6 +11170,82 @@ class CharacterFlow:
                 return BotAction(text=f"⚠️ {msg}", alert_text=msg)
             return self.build_upgrade_item_action(updated, item_idx, alert_text=msg)
 
+        if action == "implants" and len(parts) >= 2:
+            char_id = int(parts[1])
+            use_med = len(parts) >= 3 and parts[2] == "1"
+            char = self.store.get_character(user_id, char_id)
+            if char is None:
+                return BotAction(text="⚠️ Персонаж не найден.", alert_text="Не найден")
+            return self.build_implants_action(char, use_medbay=use_med)
+
+        if action == "impinst" and len(parts) >= 4:
+            char_id = int(parts[1])
+            imp_key = parts[2]
+            use_med = parts[3] == "1"
+            ok, msg, updated = self.store.install_implant(user_id, char_id, imp_key, use_medbay=use_med)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_implants_action(updated, use_medbay=use_med, alert_text=msg)
+
+        if action == "imprem" and len(parts) >= 4:
+            char_id = int(parts[1])
+            imp_key = parts[2]
+            use_med = parts[3] == "1"
+            ok, msg, updated = self.store.remove_implant(user_id, char_id, imp_key)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_implants_action(updated, use_medbay=use_med, alert_text=msg)
+
+        if action == "impuse" and len(parts) >= 5:
+            char_id = int(parts[1])
+            b_code = parts[2]
+            bucket = _CODE_TO_BUCKET.get(b_code, "stash")
+            item_idx = int(parts[3])
+            origin = parts[4]
+            ok, msg, updated = self.store.install_crafted_implant(user_id, char_id, bucket, item_idx)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            if origin == "craft":
+                return self.build_craft_action(updated, cat="implants", page=0, edit_current=True, alert_text=msg)
+            if origin == "imp":
+                return self.build_implants_action(
+                    updated, use_medbay=get_ship_medbay_level(updated) >= 2, alert_text=msg
+                )
+            act = self.build_inventory_action(updated, bucket=bucket, page=0, edit_current=True)
+            act.alert_text = msg
+            return act
+
+        if action == "mech" and len(parts) >= 2:
+            char_id = int(parts[1])
+            char = self.store.get_character(user_id, char_id)
+            if char is None:
+                return BotAction(text="⚠️ Персонаж не найден.", alert_text="Не найден")
+            return self.build_mech_action(char)
+
+        if action == "mechslot" and len(parts) >= 3:
+            char_id = int(parts[1])
+            sk = parts[2]
+            char = self.store.get_character(user_id, char_id)
+            if char is None:
+                return BotAction(text="⚠️ Персонаж не найден.", alert_text="Не найден")
+            return self.build_mech_slot_action(char, sk)
+
+        if action == "mechmod" and len(parts) >= 3:
+            char_id = int(parts[1])
+            mk = parts[2]
+            ok, msg, updated = self.store.install_mech_module(user_id, char_id, mk)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_mech_action(updated, alert_text=msg)
+
+        if action == "mechrepair" and len(parts) >= 3:
+            char_id = int(parts[1])
+            use_ws = parts[2] == "1"
+            ok, msg, updated = self.store.repair_mech(user_id, char_id, use_workshop=use_ws)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_mech_action(updated, alert_text=msg)
+
         if action == "ship" and len(parts) >= 2:
             char_id = int(parts[1])
             char = self.store.get_character(user_id, char_id)
@@ -9590,6 +11278,16 @@ class CharacterFlow:
             ok, msg, updated = self.store.upgrade_ship_module(user_id, char_id, slot_idx)
             if updated is None:
                 return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_ship_slot_action(updated, slot_idx, alert_text=msg)
+
+        if action == "shipmodfix" and len(parts) >= 3:
+            char_id = int(parts[1])
+            slot_idx = int(parts[2])
+            ok, msg, updated = self.store.repair_ship_module(user_id, char_id, slot_idx)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            if ok:
+                return self.build_ship_action(updated, alert_text=msg)
             return self.build_ship_slot_action(updated, slot_idx, alert_text=msg)
 
         if action == "shipmoddel" and len(parts) >= 3:
@@ -9688,7 +11386,7 @@ FRONTLINE_META: dict[int, tuple[str, str]] = {
 def _default_enemy_position(tmpl: "EnemyTemplate") -> int:
     if tmpl.key in ("merc_scout", "merc_breacher", "drone_scout", "mech_atlas", "mech_goliath"):
         return 0
-    if tmpl.key == "merc_sniper":
+    if tmpl.key in ("merc_sniper", "merc_ew"):
         return 2
     return 1
 
@@ -9717,6 +11415,16 @@ def get_weapon_distance_mod(weapon: InventoryItem | None, dist: int) -> int:
             return 0
         return -3
     low_name = weapon.name.lower()
+    if "бортовая автопушка" in low_name:
+        if dist == 0 or dist >= 4:
+            return -1
+        return 0
+    if "бортовой энергоизлучатель" in low_name:
+        if dist <= 2:
+            return 0
+        if dist == 3:
+            return -1
+        return -2
     cal = weapon.ammo_type.strip().lower()
     if cal == "12к" or any(kw in low_name for kw in ("дробовик", "ружь", "обрез")):
         if dist <= 1:
@@ -9750,8 +11458,81 @@ def get_weapon_distance_mod(weapon: InventoryItem | None, dist: int) -> int:
     return 0
 
 
+def _get_participant_weapons(char: Character | None, p: "EncounterParticipant | None") -> list[tuple[int, InventoryItem]]:
+    """Return equipped weapons plus mounted mech weapon (eq_idx == -2) if active."""
+    if p is not None and p.in_mech and p.mech_hp > 0 and p.mech_class == "light_mech":
+        weapons: list[tuple[int, InventoryItem]] = []
+    else:
+        weapons = [
+            (eq_i, it)
+            for eq_i, it in (enumerate(char.equipment_items) if char else ())
+            if it.slot == "weapon"
+        ]
+    if p is not None and p.in_mech and p.mech_hp > 0 and p.mech_weapon_key in MECH_MODULES:
+        _, title, _, base_price, w_stats, desc = MECH_MODULES[p.mech_weapon_key]
+        atk_b = int(w_stats.get("atk", 0))
+        dmg = str(w_stats.get("damage", "2d6"))
+        w_mode = str(w_stats.get("mode", "single"))
+        max_a = p.mech_max_ammo if p.mech_max_ammo > 0 else int(w_stats.get("ammo", 6))
+        mech_it = InventoryItem(
+            name=title,
+            qty=1,
+            price=base_price,
+            slot="weapon",
+            attack_expr=f"1d20+{atk_b}" if atk_b > 0 else "1d20",
+            damage_expr=dmg,
+            ammo=max(0, min(max_a, p.mech_ammo)),
+            max_ammo=max_a,
+            allow_single=True,
+            allow_burst=(w_mode == "burst_auto"),
+            allow_auto=(w_mode == "burst_auto"),
+            burst_cost=3,
+            auto_cost=6,
+        )
+        weapons.append((-2, mech_it))
+    elif p is not None and p.in_mech and p.mech_hp > 0 and p.mech_class == "light_mech" and not weapons:
+        weapons.append((
+            -2,
+            InventoryItem(
+                name="Таран манипулятором",
+                qty=1,
+                price=0,
+                slot="weapon",
+                attack_expr="1d20",
+                damage_expr="1d6",
+                ammo=0,
+                max_ammo=0,
+                allow_single=True,
+            ),
+        ))
+    return weapons
+
+
+def _is_melee_enemy_text(low_name: str, low_trait: str = "") -> bool:
+    return any(
+        kw in low_name or kw in low_trait
+        for kw in ("клинок", "когт", "дубин", "кулак", "рукопаш", "меч", "топор", "ближн", "нож", "мачете")
+    )
+
+
+def _is_mechanical_enemy(enemy: "EncounterEnemy") -> bool:
+    low_name = enemy.name.lower()
+    return any(kw in low_name for kw in ("дрон", "турель", "мех", "бот", "робот"))
+
+
+def _is_cyborg_enemy(enemy: "EncounterEnemy") -> bool:
+    low = (enemy.name + " " + enemy.trait).lower()
+    return any(kw in low for kw in ("киборг", "имплант", "рэб"))
+
+
 def _get_enemy_distance_mod(enemy: "EncounterEnemy", dist: int) -> int:
     low_name = enemy.name.lower()
+    if _is_melee_enemy_text(low_name, enemy.trait.lower()):
+        if dist <= 0:
+            return 1
+        if dist == 1:
+            return 0
+        return -3
     if any(kw in low_name for kw in ("дробовик",)):
         if dist <= 1:
             return 1
@@ -9883,7 +11664,20 @@ ENEMY_TEMPLATES: tuple[EnemyTemplate, ...] = (
         2,
         1,
         "1d8+2",
-        "Осколочная граната 1 раз за бой (2d6 по зоне)",
+        "Осколочная граната 1 раз за бой (2d6 по зоне; ЭМИ против мехов/киборгов)",
+    ),
+    EnemyTemplate(
+        "merc_ew",
+        "Оператор РЭБ ЧВК",
+        "mercs",
+        "elite",
+        1.65,
+        13,
+        4,
+        2,
+        1,
+        "1d6+1",
+        "РЭБ (Инт +3, RAM 4): взлом оптики и замыкание по мехам/киборгам",
     ),
     EnemyTemplate(
         "merc_commander",
@@ -9981,43 +11775,119 @@ ENEMY_TEMPLATES: tuple[EnemyTemplate, ...] = (
 )
 
 # Trophy loot pools per enemy faction (no location attachment)
-_ENEMY_TROPHY_POOLS: dict[str, tuple[tuple[str, Rarity, str, int, tuple[str, ...]], ...]] = {
+_ENEMY_TROPHY_POOLS: dict[
+    str, tuple[tuple[str, Rarity, str, int, tuple[str, ...], dict[str, object]], ...]
+] = {
     "mercs": (
-        ("Потрёпанный магазин 5.45/5.56", Rarity.COMMON, "Б/у", 35, ("сталь", "оружейный_узел")),
-        ("Индивидуальный перевязочный пакет", Rarity.COMMON, "Целое", 40, ("медицина", "ткань")),
-        ("Тактические перчатки и подсумок", Rarity.COMMON, "Б/у", 45, ("кевлар", "ткань")),
-        ("Кевларовая бронепластина (целая)", Rarity.RARE, "Целое", 140, ("кевлар", "броня")),
-        ("Полевая аптечка ЧВК", Rarity.RARE, "Целое", 125, ("медицина", "стимулятор")),
-        ("Коллиматорный прицел ЧВК", Rarity.RARE, "Б/у", 155, ("оптика", "оружейный_узел")),
-        ("Штурмовой жилет ЧВК (КЗ 4)", Rarity.EPIC, "Б/у", 380, ("кевлар", "титан", "броня")),
-        ("Зашифрованный тактический планшет", Rarity.EPIC, "Рабочее", 340, ("электроника", "память")),
-        ("Глушитель и ЛЦУ спецназа", Rarity.LEGENDARY, "Отличное", 780, ("титан", "оптика", "оружейный_узел")),
+        (
+            "Потрёпанный магазин 5.45/5.56",
+            Rarity.COMMON,
+            "Б/у",
+            35,
+            ("сталь", "оружейный_узел"),
+            {"slot": "mag", "ammo": 0, "max_ammo": 30, "ammo_type": "5.56"},
+        ),
+        (
+            "Индивидуальный перевязочный пакет",
+            Rarity.COMMON,
+            "Целое",
+            40,
+            ("медицина", "ткань"),
+            {"slot": "medkit", "note": "+4 HP | Стаб. тяжёлую травму"},
+        ),
+        (
+            "Тактические перчатки и подсумок",
+            Rarity.COMMON,
+            "Б/у",
+            45,
+            ("кевлар", "ткань"),
+            {"slot": "clothing", "armor_def": "1 подсумок", "rig_slots": 1, "rig_items": [None]},
+        ),
+        ("Кевларовая бронепластина (целая)", Rarity.RARE, "Целое", 140, ("кевлар", "броня"), {}),
+        (
+            "Полевая аптечка ЧВК",
+            Rarity.RARE,
+            "Целое",
+            125,
+            ("медицина", "стимулятор"),
+            {"slot": "medkit", "note": "+6 HP | Лечит 1 лёгкую травму"},
+        ),
+        ("Коллиматорный прицел ЧВК", Rarity.RARE, "Б/у", 155, ("оптика", "оружейный_узел"), {}),
+        (
+            "Штурмовой жилет ЧВК (КЗ 4)",
+            Rarity.EPIC,
+            "Б/у",
+            380,
+            ("кевлар", "титан", "броня"),
+            {"slot": "armor", "armor_def": "КЗ 4", "armor_kz": 4, "durability": 10, "max_durability": 12},
+        ),
+        ("Зашифрованный тактический планшет", Rarity.EPIC, "Рабочее", 340, ("электроника", "память"), {}),
+        ("Глушитель и ЛЦУ спецназа", Rarity.LEGENDARY, "Отличное", 780, ("титан", "оптика", "оружейный_узел"), {}),
     ),
     "clones": (
-        ("Магазин STANAG 5.56 (30 патр.)", Rarity.COMMON, "Стандарт", 40, ("сталь", "оружейный_узел")),
-        ("Штатный ИПП Виши", Rarity.COMMON, "Целое", 38, ("медицина", "ткань")),
-        ("Тактическая гарнитура Виши", Rarity.COMMON, "Б/у", 50, ("электроника", "пластик")),
-        ("Карабин AR-15 (5.56, стандарт Виши)", Rarity.RARE, "Рабочее", 240, ("оружейный_узел", "сталь")),
-        ("Унифицированный жилет Виши (КЗ 3)", Rarity.RARE, "Б/у", 175, ("кевлар", "броня")),
-        ("Биометрический жетон Клона Виши", Rarity.RARE, "Целое", 110, ("электроника", "память")),
-        ("Прицел ACOG 4x (стандарт Виши)", Rarity.EPIC, "Отличное", 360, ("оптика", "оружейный_узел")),
+        (
+            "Магазин STANAG 5.56 (30 патр.)",
+            Rarity.COMMON,
+            "Стандарт",
+            40,
+            ("сталь", "оружейный_узел"),
+            {"slot": "mag", "ammo": 0, "max_ammo": 30, "ammo_type": "5.56"},
+        ),
+        (
+            "Штатный ИПП Виши",
+            Rarity.COMMON,
+            "Целое",
+            38,
+            ("медицина", "ткань"),
+            {"slot": "medkit", "note": "+4 HP | Стаб. тяжёлую травму"},
+        ),
+        ("Тактическая гарнитура Виши", Rarity.COMMON, "Б/у", 50, ("электроника", "пластик"), {}),
+        (
+            "Карабин AR-15 (5.56, стандарт Виши)",
+            Rarity.RARE,
+            "Рабочее",
+            240,
+            ("оружейный_узел", "сталь"),
+            {
+                "slot": "weapon",
+                "attack_expr": "+1",
+                "damage_expr": "1d8+1",
+                "ammo": 15,
+                "max_ammo": 30,
+                "ammo_type": "5.56",
+                "auto_cost": 6,
+                "allow_single": True,
+                "allow_burst": True,
+                "allow_auto": True,
+            },
+        ),
+        (
+            "Унифицированный жилет Виши (КЗ 3)",
+            Rarity.RARE,
+            "Б/у",
+            175,
+            ("кевлар", "броня"),
+            {"slot": "armor", "armor_def": "КЗ 3", "armor_kz": 3, "durability": 8, "max_durability": 9},
+        ),
+        ("Биометрический жетон Клона Виши", Rarity.RARE, "Целое", 110, ("электроника", "память"), {}),
+        ("Прицел ACOG 4x (стандарт Виши)", Rarity.EPIC, "Отличное", 360, ("оптика", "оружейный_узел"), {}),
     ),
     "drones": (
-        ("Повреждённый сервопривод", Rarity.COMMON, "Под разбор", 42, ("сталь", "механика")),
-        ("Промышленная аккумуляторная ячейка", Rarity.COMMON, "Б/у", 48, ("электроника", "энергия")),
-        ("Оптический сенсор дрона", Rarity.RARE, "Целое", 135, ("оптика", "электроника")),
-        ("Гиростабилизатор турели", Rarity.RARE, "Б/у", 150, ("механика", "сталь")),
-        ("Модуль наведения авто-бота", Rarity.EPIC, "Рабочее", 410, ("электроника", "нейрочип")),
-        ("Титановая пластина шасси", Rarity.EPIC, "Целое", 430, ("титан", "броня")),
+        ("Повреждённый сервопривод", Rarity.COMMON, "Под разбор", 42, ("сталь", "механика"), {}),
+        ("Промышленная аккумуляторная ячейка", Rarity.COMMON, "Б/у", 48, ("электроника", "энергия"), {}),
+        ("Оптический сенсор дрона", Rarity.RARE, "Целое", 135, ("оптика", "электроника"), {}),
+        ("Гиростабилизатор турели", Rarity.RARE, "Б/у", 150, ("механика", "сталь"), {}),
+        ("Модуль наведения авто-бота", Rarity.EPIC, "Рабочее", 410, ("электроника", "нейрочип"), {}),
+        ("Титановая пластина шасси", Rarity.EPIC, "Целое", 430, ("титан", "броня"), {}),
     ),
     "mechs": (
-        ("Оплавленный силовой кабель", Rarity.COMMON, "Под разбор", 38, ("медь", "проводка")),
-        ("Титановый крепёж сервопривода", Rarity.COMMON, "Целое", 44, ("титан", "крепёж")),
-        ("Осколок титановой брони меха", Rarity.RARE, "Под разбор", 160, ("титан", "сталь")),
-        ("Силовой гидравлический цилиндр", Rarity.RARE, "Б/у", 190, ("механика", "титан")),
-        ("Блок управления автопушкой", Rarity.EPIC, "Рабочее", 460, ("оружейный_узел", "электроника")),
-        ("Титановая бронеплита «Голиаф»", Rarity.EPIC, "Целое", 520, ("титан", "броня")),
-        ("Ядро микрореактора меха", Rarity.LEGENDARY, "Целое", 950, ("энергия", "титан", "электроника")),
+        ("Оплавленный силовой кабель", Rarity.COMMON, "Под разбор", 38, ("медь", "проводка"), {}),
+        ("Титановый крепёж сервопривода", Rarity.COMMON, "Целое", 44, ("титан", "крепёж"), {}),
+        ("Осколок титановой брони меха", Rarity.RARE, "Под разбор", 160, ("титан", "сталь"), {}),
+        ("Силовой гидравлический цилиндр", Rarity.RARE, "Б/у", 190, ("механика", "титан"), {}),
+        ("Блок управления автопушкой", Rarity.EPIC, "Рабочее", 460, ("оружейный_узел", "электроника"), {}),
+        ("Титановая бронеплита «Голиаф»", Rarity.EPIC, "Целое", 520, ("титан", "броня"), {}),
+        ("Ядро микрореактора меха", Rarity.LEGENDARY, "Целое", 950, ("энергия", "титан", "электроника"), {}),
     ),
 }
 
@@ -10040,17 +11910,29 @@ class EncounterEnemy:
     suppressed: bool = False
     trait_used: bool = False
     position: int = 1
+    ram: int = 0
+    max_ram: int = 0
+    optic_jammed: bool = False
+    ping_vuln_owner_id: int | None = None
+    ping_vuln_cycles: int = 0
+    hijacked_turns: int = 0
+    hijack_used: bool = False
+    jammed: bool = False
 
     @property
     def evasion(self) -> int:
-        bonus = 1 if "уклонению" in self.trait else 0
-        return 10 + self.reaction + bonus
+        bonus = 1 if ("уклонению" in self.trait and not self.optic_jammed) else 0
+        ping_pen = -2 if self.ping_vuln_cycles > 0 else 0
+        return 10 + self.reaction + bonus + ping_pen
 
     @property
     def effective_kz(self) -> int:
-        return effective_armor_kz(
+        base = effective_armor_kz(
             self.armor_kz, self.armor_durability, self.max_armor_durability
         )
+        if self.ping_vuln_cycles > 0 and base > 0:
+            return max(0, base - 1)
+        return base
 
     @property
     def is_alive(self) -> bool:
@@ -10087,6 +11969,14 @@ class EncounterEnemy:
             "suppressed": self.suppressed,
             "trait_used": self.trait_used,
             "position": self.position,
+            "ram": self.ram,
+            "max_ram": self.max_ram,
+            "optic_jammed": self.optic_jammed,
+            "ping_vuln_owner_id": self.ping_vuln_owner_id,
+            "ping_vuln_cycles": self.ping_vuln_cycles,
+            "hijacked_turns": self.hijacked_turns,
+            "hijack_used": self.hijack_used,
+            "jammed": self.jammed,
         }
 
     @classmethod
@@ -10119,6 +12009,14 @@ class EncounterEnemy:
             suppressed=bool(data.get("suppressed", False)),
             trait_used=bool(data.get("trait_used", False)),
             position=max(0, min(2, 1 if data.get("position") is None else int(data["position"]))),
+            ram=max(0, int(data.get("ram", 0) or 0)),
+            max_ram=max(0, int(data.get("max_ram", 0) or 0)),
+            optic_jammed=bool(data.get("optic_jammed", False)),
+            ping_vuln_owner_id=int(data["ping_vuln_owner_id"]) if data.get("ping_vuln_owner_id") is not None else None,
+            ping_vuln_cycles=max(0, int(data.get("ping_vuln_cycles", 0) or 0)),
+            hijacked_turns=max(0, int(data.get("hijacked_turns", 0) or 0)),
+            hijack_used=bool(data.get("hijack_used", False)),
+            jammed=bool(data.get("jammed", False)),
         )
 
 
@@ -10150,6 +12048,38 @@ class EncounterParticipant:
     armor_heavy: bool = False
     position: int = 1
     moved_this_turn: bool = False
+    knocked_down: bool = False
+    # v2.2 Hacking, Implants, Mechs, Drones
+    ram: int = 0
+    max_ram: int = 0
+    deck_bonus: int = 0
+    deck_reloaded: bool = False
+    implant_count: int = 0
+    dist_fix: int = 0
+    first_atk_bonus: int = 0
+    first_atk_used_round: int = 0
+    in_mech: bool = False
+    mech_class: str = ""
+    mech_name: str = ""
+    mech_hp: int = 0
+    mech_max_hp: int = 0
+    mech_kz: int = 0
+    mech_pb: int = 0
+    mech_max_pb: int = 0
+    mech_str: int = 0
+    mech_rea: int = 0
+    mech_weapon_key: str = ""
+    mech_ammo: int = 0
+    mech_max_ammo: int = 0
+    mech_anti_emp: int = 0
+    mech_hack_sl: int = 0
+    mech_atk_bonus: int = 0
+    mech_init_bonus: int = 0
+    drone_kind: str = ""
+    drone_name: str = ""
+    drone_hp: int = 0
+    drone_max_hp: int = 0
+    drone_charges: int = 0
 
     @property
     def is_alive(self) -> bool:
@@ -10160,9 +12090,19 @@ class EncounterParticipant:
         inj = get_injury_debuffs(self.injuries)
         eff_max_e = max(5, self.max_energy - inj.max_energy_pen)
         _, _, en_eva_pen, _ = get_energy_debuffs(min(self.energy, eff_max_e), eff_max_e)
+        in_live_mech = self.in_mech and self.mech_hp > 0
+        if in_live_mech:
+            cover_bonus = (
+                max(0, 2 + inj.cover_bonus_pen)
+                if (self.in_cover and self.mech_class != "light_mech")
+                else 0
+            )
+            kd_pen = -2 if self.knocked_down else 0
+            return calc_evasion(self.mech_rea) + en_eva_pen + self.effect_eva + cover_bonus + kd_pen
         heavy_pen = inj.heavy_armor_eva_pen if self.armor_heavy else 0
-        cover_bonus = max(0, 3 + inj.cover_bonus_pen) if self.in_cover else 0
-        return calc_evasion(self.reaction) + en_eva_pen + self.effect_eva + inj.eva_pen + heavy_pen + cover_bonus
+        cover_bonus = max(0, 2 + inj.cover_bonus_pen) if self.in_cover else 0
+        kd_pen = -2 if self.knocked_down else 0
+        return calc_evasion(self.reaction) + en_eva_pen + self.effect_eva + inj.eva_pen + heavy_pen + cover_bonus + kd_pen
 
     @property
     def effective_kz(self) -> int:
@@ -10196,6 +12136,37 @@ class EncounterParticipant:
             "armor_heavy": self.armor_heavy,
             "position": self.position,
             "moved_this_turn": self.moved_this_turn,
+            "knocked_down": self.knocked_down,
+            "ram": self.ram,
+            "max_ram": self.max_ram,
+            "deck_bonus": self.deck_bonus,
+            "deck_reloaded": self.deck_reloaded,
+            "implant_count": self.implant_count,
+            "dist_fix": self.dist_fix,
+            "first_atk_bonus": self.first_atk_bonus,
+            "first_atk_used_round": self.first_atk_used_round,
+            "in_mech": self.in_mech,
+            "mech_class": self.mech_class,
+            "mech_name": self.mech_name,
+            "mech_hp": self.mech_hp,
+            "mech_max_hp": self.mech_max_hp,
+            "mech_kz": self.mech_kz,
+            "mech_pb": self.mech_pb,
+            "mech_max_pb": self.mech_max_pb,
+            "mech_str": self.mech_str,
+            "mech_rea": self.mech_rea,
+            "mech_weapon_key": self.mech_weapon_key,
+            "mech_ammo": self.mech_ammo,
+            "mech_max_ammo": self.mech_max_ammo,
+            "mech_anti_emp": self.mech_anti_emp,
+            "mech_hack_sl": self.mech_hack_sl,
+            "mech_atk_bonus": self.mech_atk_bonus,
+            "mech_init_bonus": self.mech_init_bonus,
+            "drone_kind": self.drone_kind,
+            "drone_name": self.drone_name,
+            "drone_hp": self.drone_hp,
+            "drone_max_hp": self.drone_max_hp,
+            "drone_charges": self.drone_charges,
         }
 
     @classmethod
@@ -10228,6 +12199,37 @@ class EncounterParticipant:
             armor_heavy=bool(data.get("armor_heavy", False)),
             position=max(0, min(2, 1 if data.get("position") is None else int(data["position"]))),
             moved_this_turn=bool(data.get("moved_this_turn", False)),
+            knocked_down=bool(data.get("knocked_down", False)),
+            ram=max(0, int(data.get("ram", 0) or 0)),
+            max_ram=max(0, int(data.get("max_ram", 0) or 0)),
+            deck_bonus=int(data.get("deck_bonus", 0) or 0),
+            deck_reloaded=bool(data.get("deck_reloaded", False)),
+            implant_count=max(0, int(data.get("implant_count", 0) or 0)),
+            dist_fix=max(0, int(data.get("dist_fix", 0) or 0)),
+            first_atk_bonus=max(0, int(data.get("first_atk_bonus", 0) or 0)),
+            first_atk_used_round=max(0, int(data.get("first_atk_used_round", 0) or 0)),
+            in_mech=bool(data.get("in_mech", False)),
+            mech_class=str(data.get("mech_class", "") or ""),
+            mech_name=str(data.get("mech_name", "") or ""),
+            mech_hp=max(0, int(data.get("mech_hp", 0) or 0)),
+            mech_max_hp=max(0, int(data.get("mech_max_hp", 0) or 0)),
+            mech_kz=max(0, int(data.get("mech_kz", 0) or 0)),
+            mech_pb=max(0, int(data.get("mech_pb", 0) or 0)),
+            mech_max_pb=max(0, int(data.get("mech_max_pb", 0) or 0)),
+            mech_str=int(data.get("mech_str", 0) or 0),
+            mech_rea=int(data.get("mech_rea", 0) or 0),
+            mech_weapon_key=str(data.get("mech_weapon_key", "") or ""),
+            mech_ammo=max(0, int(data.get("mech_ammo", 0) or 0)),
+            mech_max_ammo=max(0, int(data.get("mech_max_ammo", 0) or 0)),
+            mech_anti_emp=max(0, int(data.get("mech_anti_emp", 0) or 0)),
+            mech_hack_sl=max(0, int(data.get("mech_hack_sl", 0) or 0)),
+            mech_atk_bonus=int(data.get("mech_atk_bonus", 0) or 0),
+            mech_init_bonus=int(data.get("mech_init_bonus", 0) or 0),
+            drone_kind=str(data.get("drone_kind", "") or ""),
+            drone_name=str(data.get("drone_name", "") or ""),
+            drone_hp=max(0, int(data.get("drone_hp", 0) or 0)),
+            drone_max_hp=max(0, int(data.get("drone_max_hp", 0) or 0)),
+            drone_charges=max(0, int(data.get("drone_charges", 0) or 0)),
         )
 
 
@@ -10242,6 +12244,16 @@ def _participant_from_char(
     jammed_weapons: tuple[int, ...] = (),
     position: int = 1,
     moved_this_turn: bool = False,
+    knocked_down: bool = False,
+    in_mech: bool = False,
+    ram: int | None = None,
+    deck_reloaded: bool = False,
+    first_atk_used_round: int = 0,
+    mech_hp_override: int | None = None,
+    mech_pb_override: int | None = None,
+    mech_ammo_override: int | None = None,
+    drone_hp_override: int | None = None,
+    drone_charges_override: int | None = None,
 ) -> EncounterParticipant:
     best_kz = 0
     best_dur = 0
@@ -10259,7 +12271,7 @@ def _participant_from_char(
                 hlm_kz = it.armor_kz
                 hlm_dur = it.durability
                 hlm_max = it.max_durability
-        elif it.slot == "armor" or it.armor_kz > 0:
+        elif it.slot == "armor" or (it.slot != "clothing" and it.rig_slots <= 0 and it.armor_kz > 0):
             eff = effective_armor_kz(it.armor_kz, it.durability, it.max_durability)
             if eff > best_eff or (best_eff <= 0 and it.armor_kz > best_kz):
                 best_eff = eff
@@ -10267,6 +12279,15 @@ def _participant_from_char(
                 best_dur = it.durability
                 best_max = it.max_durability
     eff_atk, eff_eva, eff_init, _ = get_active_effects_totals(char)
+    cloth = get_clothing_modifiers(char)
+    _, max_ram, deck_bonus = get_equipped_cyberdeck(char)
+    imp = get_implant_totals(char.implants)
+    eff_mech = get_mech_effective_stats(char) if in_mech else None
+    use_mech = bool(in_mech and eff_mech is not None and int(eff_mech["hp"]) > 0)
+    wpn_k = str(eff_mech["weapon_key"]) if use_mech and eff_mech is not None else ""
+    wpn_ammo_max = int(MECH_MODULES[wpn_k][4].get("ammo", 0)) if wpn_k in MECH_MODULES else 0
+    drone_it, drone_kind, drone_ch = get_equipped_drone(char)
+    drone_max_hp = 9 if drone_it is not None else 0
     return EncounterParticipant(
         user_id=user_id,
         char_id=char.id,
@@ -10287,13 +12308,44 @@ def _participant_from_char(
         jammed_weapons=jammed_weapons,
         energy=char.energy,
         max_energy=char.max_energy,
-        effect_atk=eff_atk,
-        effect_eva=eff_eva,
-        effect_init=eff_init,
+        effect_atk=eff_atk + cloth["atk"],
+        effect_eva=eff_eva + cloth["eva"],
+        effect_init=eff_init + imp["init"] + cloth["init"],
         injuries=parse_injuries(char.injuries),
-        armor_heavy=has_heavy_armor_equipped(char),
+        armor_heavy=has_heavy_armor_equipped(char) and not bool(imp["no_heavy_pen"]),
         position=position,
         moved_this_turn=moved_this_turn,
+        knocked_down=knocked_down,
+        ram=max_ram if ram is None else max(0, min(max_ram, ram)),
+        max_ram=max_ram,
+        deck_bonus=deck_bonus,
+        deck_reloaded=deck_reloaded,
+        implant_count=imp["count"],
+        dist_fix=imp["dist_fix"],
+        first_atk_bonus=imp["first_atk"],
+        first_atk_used_round=first_atk_used_round,
+        in_mech=use_mech,
+        mech_class=str(eff_mech["mech_class"]) if use_mech and eff_mech is not None else "",
+        mech_name=str(eff_mech["name"]) if use_mech and eff_mech is not None else "",
+        mech_hp=(int(eff_mech["hp"]) if mech_hp_override is None else mech_hp_override) if use_mech and eff_mech is not None else 0,
+        mech_max_hp=int(eff_mech["max_hp"]) if use_mech and eff_mech is not None else 0,
+        mech_kz=int(eff_mech["kz"]) if use_mech and eff_mech is not None else 0,
+        mech_pb=(int(eff_mech["pb"]) if mech_pb_override is None else mech_pb_override) if use_mech and eff_mech is not None else 0,
+        mech_max_pb=int(eff_mech["max_pb"]) if use_mech and eff_mech is not None else 0,
+        mech_str=int(eff_mech["str"]) if use_mech and eff_mech is not None else 0,
+        mech_rea=int(eff_mech["rea"]) if use_mech and eff_mech is not None else 0,
+        mech_weapon_key=wpn_k,
+        mech_ammo=wpn_ammo_max if mech_ammo_override is None else mech_ammo_override,
+        mech_max_ammo=wpn_ammo_max,
+        mech_anti_emp=int(eff_mech["anti_emp"]) if use_mech and eff_mech is not None else 0,
+        mech_hack_sl=int(eff_mech["hack_sl"]) if use_mech and eff_mech is not None else 0,
+        mech_atk_bonus=int(eff_mech["atk_bonus"]) if use_mech and eff_mech is not None else 0,
+        mech_init_bonus=int(eff_mech["init_bonus"]) if use_mech and eff_mech is not None else 0,
+        drone_kind=drone_kind,
+        drone_name=drone_it.name if drone_it is not None else "",
+        drone_hp=drone_max_hp if drone_hp_override is None else drone_hp_override,
+        drone_max_hp=drone_max_hp,
+        drone_charges=drone_ch if drone_charges_override is None else drone_charges_override,
     )
 
 
@@ -10317,9 +12369,11 @@ class EncounterState:
     turn_pos: int = 0
     selected_weapon_idx: int = 0
     adjust_target: str = ""
-    view_mode: str = "main"  # main | add_enemy | pouch
+    view_mode: str = "main"  # main | add_enemy | pouch | hack
     add_faction: str = "mercs"
     round_num: int = 1
+    enemies_customized: bool = False
+    applied_mech_bonus: float = 0.0
 
     def __post_init__(self) -> None:
         if self.participants is None:
@@ -10424,6 +12478,8 @@ def _instantiate_enemy(
         damage_expr=tmpl.damage_expr,
         trait=tmpl.trait,
         position=_default_enemy_position(tmpl),
+        ram=4 if tmpl.key == "merc_ew" else 0,
+        max_ram=4 if tmpl.key == "merc_ew" else 0,
     )
 
 
@@ -10433,6 +12489,7 @@ def generate_encounter(
     faction: str = "random",
     composition: str = "auto",
     rng: random.Random | None = None,
+    mech_budget_bonus: float = 0.0,
 ) -> tuple[str, list[EncounterEnemy]]:
     """Generate a balanced list of enemies for the requested parameters."""
     r = rng or _ENC_RNG
@@ -10442,7 +12499,7 @@ def generate_encounter(
 
     _, _, diff_mult, _ = DIFFICULTIES[diff]
     # Sub-linear scaling for larger parties so groups stay punchy without turning into 20-enemy slog
-    budget = max(0.6, diff_mult * (1.0 + 0.85 * (p_size - 1)))
+    budget = max(0.6, diff_mult * (1.0 + 0.85 * (p_size - 1)) + max(0.0, float(mech_budget_bonus)))
 
     resolved_faction, pool = _pick_faction_pool(faction, r)
     minions = [t for t in pool if t.role == "minion"] or pool
@@ -10451,8 +12508,12 @@ def generate_encounter(
     bosses = [t for t in pool if t.role == "boss"] or elites
 
     if comp == "auto":
-        if diff == "deadly":
-            comp = r.choice(["boss_guards", "solo", "squad"])
+        if budget < 1.25:
+            comp = r.choice(["solo", "squad"])
+        elif budget < 1.85:
+            comp = r.choice(["squad", "horde"])
+        elif diff == "deadly":
+            comp = r.choice(["boss_guards", "squad"]) if p_size >= 2 else r.choice(["boss_guards", "solo", "squad"])
         elif diff == "easy":
             comp = r.choice(["squad", "horde"]) if p_size > 1 else r.choice(["solo", "squad"])
         else:
@@ -10462,53 +12523,95 @@ def generate_encounter(
     hp_scale = 1.0
 
     if comp == "solo":
-        boss_pool = bosses if diff in ("hard", "deadly") or p_size >= 2 else (elites + regulars)
-        if p_size == 1 and diff == "easy":
-            boss_pool = minions + regulars
+        if budget >= 1.9:
+            boss_pool = bosses
+        elif budget >= 1.4:
+            boss_pool = elites + regulars
+        else:
+            boss_pool = [t for t in (minions + regulars) if t.power_cost <= budget + 0.2] or minions
         boss = r.choice(boss_pool)
         chosen_templates.append(boss)
-        hp_scale = max(0.75, min(2.5, budget / max(0.5, boss.power_cost)))
+        hp_scale = max(0.65, min(2.5, budget / max(0.5, boss.power_cost)))
     elif comp == "boss_guards":
-        boss = r.choice(bosses if diff in ("hard", "deadly") or p_size >= 2 else elites)
+        if budget >= 1.9:
+            b_pool = bosses
+        elif budget >= 1.35:
+            b_pool = elites
+        else:
+            b_pool = regulars
+        boss = r.choice([t for t in b_pool if t.power_cost <= budget * 1.15] or b_pool)
         chosen_templates.append(boss)
         remaining = budget - boss.power_cost
-        guard_pool = minions + regulars
+        guard_pool = minions + regulars + (elites if budget >= 3.0 else [])
         while remaining >= 0.45 and len(chosen_templates) < 6:
-            affordable = [g for g in guard_pool if g.power_cost <= remaining + 0.15]
+            slots_left = 6 - len(chosen_templates)
+            avg_need = remaining / max(1, slots_left)
+            cand_g = (elites + regulars) if (avg_need >= 1.25 and elites) else guard_pool
+            affordable = [g for g in cand_g if g.power_cost <= remaining + 0.12]
+            if not affordable:
+                affordable = [g for g in guard_pool if g.power_cost <= remaining + 0.15]
             if not affordable:
                 break
-            pick = r.choice(affordable)
+            pick = max(affordable, key=lambda x: x.power_cost) if (slots_left == 1 and remaining >= 1.1) else r.choice(affordable)
             chosen_templates.append(pick)
             remaining -= pick.power_cost
     elif comp == "horde":
         horde_pool = minions + [t for t in regulars if t.power_cost <= 1.05]
         remaining = budget
         while remaining >= 0.45 and len(chosen_templates) < 6:
-            affordable = [t for t in (horde_pool or pool) if t.power_cost <= remaining + 0.15]
+            affordable = [t for t in (horde_pool or pool) if t.power_cost <= remaining + 0.10]
             if not affordable:
                 break
             pick = r.choice(affordable)
             chosen_templates.append(pick)
             remaining -= pick.power_cost
         min_horde = 2 if budget < 1.3 else 3
-        if len(chosen_templates) < min_horde:
-            while len(chosen_templates) < min_horde:
-                chosen_templates.append(r.choice(minions))
-            hp_scale = 0.8
+        while len(chosen_templates) < min_horde and remaining >= 0.35:
+            m_pick = r.choice(minions)
+            chosen_templates.append(m_pick)
+            remaining -= m_pick.power_cost
+        if not chosen_templates:
+            chosen_templates.append(r.choice(minions))
     else:  # squad
-        target_count = 1 if (p_size == 1 and budget < 1.1) else max(2, min(6, 1 + p_size))
+        if p_size == 1 and budget < 1.15:
+            target_count = 1
+        elif budget >= 4.5:
+            target_count = 6
+        else:
+            target_count = max(2, min(6, 1 + p_size))
         remaining = budget
         while len(chosen_templates) < target_count and len(chosen_templates) < 6:
-            affordable = [t for t in (regulars + elites + minions) if t.power_cost <= remaining + 0.15]
+            slots_left = min(target_count, 6) - len(chosen_templates)
+            avg_need = remaining / max(1, slots_left)
+            if avg_need >= 1.4:
+                cand_pool = elites + regulars
+            elif avg_need >= 0.95:
+                cand_pool = regulars + elites + minions
+            else:
+                cand_pool = minions + regulars
+            affordable = [t for t in cand_pool if t.power_cost <= remaining + 0.10]
+            if not affordable:
+                affordable = [t for t in (minions + regulars + elites) if t.power_cost <= remaining + 0.15]
             if not affordable:
                 if not chosen_templates:
                     chosen_templates.append(r.choice(minions))
                 break
-            pick = r.choice(affordable)
+            pick = max(affordable, key=lambda x: x.power_cost) if (slots_left == 1 and remaining >= 1.1) else r.choice(affordable)
             chosen_templates.append(pick)
             remaining -= pick.power_cost
             if remaining < 0.35 and len(chosen_templates) >= 1:
                 break
+        while len(chosen_templates) < 6 and remaining >= 0.55:
+            affordable = [t for t in (elites + regulars + minions) if t.power_cost <= remaining + 0.12]
+            if not affordable:
+                break
+            pick = max(affordable, key=lambda x: x.power_cost) if len(chosen_templates) == 5 else r.choice(affordable)
+            chosen_templates.append(pick)
+            remaining -= pick.power_cost
+
+    total_cost = sum(t.power_cost for t in chosen_templates)
+    if total_cost > 0 and comp != "solo" and (total_cost < budget * 0.88 or total_cost > budget * 1.12):
+        hp_scale = max(0.65, min(2.5, budget / total_cost))
 
     # Number duplicate enemy names cleanly (#1, #2, ...)
     counts: dict[str, int] = {}
@@ -10640,13 +12743,32 @@ def _advance_turn_and_check_victory(state: EncounterState) -> list[tuple[int, in
             if cand_pos <= start:
                 state.round_num += 1
                 state.combat_log.append(f"═══ 🔔 <b>Раунд {state.round_num}</b> ═══")
+                dead_ids = {pp.user_id for pp in state.participants if not pp.is_alive}
+                if dead_ids:
+                    for en in state.enemies:
+                        if en.ping_vuln_owner_id in dead_ids and en.ping_vuln_cycles > 0:
+                            en.ping_vuln_cycles -= 1
+                            if en.ping_vuln_cycles <= 0:
+                                en.ping_vuln_owner_id = None
             state.turn_pos = cand_pos
             new_tok = state.turn_order[cand_pos]
             if new_tok.startswith("p:"):
                 np = _find_participant(state, int(new_tok[2:]))
                 if np is not None:
+                    for en in state.enemies:
+                        if en.ping_vuln_owner_id == np.user_id and en.ping_vuln_cycles > 0:
+                            en.ping_vuln_cycles -= 1
+                            if en.ping_vuln_cycles <= 0:
+                                en.ping_vuln_owner_id = None
                     np.in_cover = False
-                    np.moved_this_turn = False
+                    if np.knocked_down:
+                        np.knocked_down = False
+                        np.moved_this_turn = True
+                        state.combat_log.append(
+                            f"🧍 <b>{html.escape(np.name)}</b> поднимается на ноги (потрачено бесплатное перемещение)."
+                        )
+                    else:
+                        np.moved_this_turn = False
                     inj = get_injury_debuffs(np.injuries)
                     if inj.bleed_per_turn > 0 and np.hp > 1:
                         bleed = min(inj.bleed_per_turn, np.hp - 1)
@@ -10656,6 +12778,21 @@ def _advance_turn_and_check_victory(state: EncounterState) -> list[tuple[int, in
                             f"🩸 <b>{html.escape(np.name)}</b> теряет <b>{bleed} HP</b> из-за тяжёлой травмы "
                             f"(осталось {np.hp}/{np.max_hp})."
                         )
+                    if np.drone_kind == "med" and np.drone_hp > 0 and np.drone_charges > 0:
+                        if np.suppressed:
+                            np.drone_charges -= 1
+                            np.suppressed = False
+                            state.combat_log.append(
+                                f"🛸 <b>{html.escape(np.drone_name)}</b> снимает Подавление с {html.escape(np.name)} до начала хода (ост. {np.drone_charges})."
+                            )
+                        elif np.hp < np.max_hp and not (np.in_mech and np.mech_hp > 0):
+                            np.drone_charges -= 1
+                            old_hp = np.hp
+                            np.hp = min(np.max_hp, np.hp + 3)
+                            bleed_updates.append((np.user_id, np.char_id, np.hp))
+                            state.combat_log.append(
+                                f"🛸 <b>{html.escape(np.drone_name)}</b> лечит {html.escape(np.name)} до начала хода (+{np.hp - old_hp} HP, ост. {np.drone_charges})."
+                            )
             break
     if not any(e.is_alive for e in state.enemies if e.idx == state.selected_idx):
         alive_e = [e.idx for e in state.enemies if e.is_alive]
@@ -10711,12 +12848,24 @@ def _render_unit_lines(state: EncounterState, active_tok: str) -> list[str]:
             status_i = "💀" if not p.is_alive else ("🩸" if p.hp * 2 <= p.max_hp else "✅")
             hp_s = f"<s>{p.hp}/{p.max_hp}</s>" if not p.is_alive else f"<b>{p.hp}/{p.max_hp}</b>"
             inj = get_injury_debuffs(p.injuries)
-            cov_bonus = max(0, 3 + inj.cover_bonus_pen)
+            cov_bonus = max(0, 2 + inj.cover_bonus_pen)
             init_s = f" | ⚡ {p.initiative}" if p.initiative is not None else ""
             buff_s = f" | 💉 +{p.attack_buff} атк" if p.attack_buff else ""
             sup_s = " | ⚠️ Подавл." if p.suppressed else ""
             cov_s = f" | 🧱 Укрытие (+{cov_bonus})" if p.in_cover else ""
+            kd_s = " | 🦶 Сбит" if p.knocked_down else ""
             jam_s = " | 💥 Клин" if p.jammed_weapons else ""
+            ram_s = f" | 🧠 RAM {p.ram}/{p.max_ram}" if p.max_ram > 0 else ""
+            mech_s = (
+                f" | 🤖 {html.escape(p.mech_name)} ({p.mech_hp}/{p.mech_max_hp}HP, КЗ{effective_armor_kz(p.mech_kz, p.mech_pb, p.mech_max_pb)}, ПБ{p.mech_pb})"
+                if p.in_mech and p.mech_hp > 0
+                else ""
+            )
+            drone_s = (
+                f" | 🛸 {html.escape(p.drone_name[:12])} ({p.drone_hp}HP, {p.drone_charges}зар.)"
+                if p.drone_hp > 0
+                else ""
+            )
             eff_max_e = max(5, p.max_energy - inj.max_energy_pen)
             en_lbl, en_atk_p, en_eva_p, _ = get_energy_debuffs(min(p.energy, eff_max_e), eff_max_e)
             en_s = f" | 🥴 {en_lbl} ({en_atk_p} атк, {en_eva_p} укл)" if en_lbl else ""
@@ -10730,7 +12879,7 @@ def _render_unit_lines(state: EncounterState, active_tok: str) -> list[str]:
             pos_ic, pos_lbl = FRONTLINE_META.get(p.position, ("🎯", "Центр"))
             lines.append(
                 f"{turn_m}{adj_m}{status_i} <b>{html.escape(p.name)}</b> [{pos_ic}{pos_lbl}] — ❤️ {hp_s} HP | "
-                f"{_format_part_armor_str(p)} | 🎯 Укл <b>{p.evasion}</b>{init_s}{buff_s}{sup_s}{cov_s}{jam_s}{en_s}{eff_s}{inj_s}"
+                f"{_format_part_armor_str(p)} | 🎯 Укл <b>{p.evasion}</b>{init_s}{mech_s}{ram_s}{drone_s}{buff_s}{sup_s}{cov_s}{kd_s}{jam_s}{en_s}{eff_s}{inj_s}"
             )
         lines.append("")
 
@@ -10830,9 +12979,37 @@ def _render_lobby_view(state: EncounterState) -> tuple[str, list[list[tuple[str,
         ],
         [
             (join_label, f"{ENC_CB_PREFIX}join:{state.encounter_id}"),
+            ("🤖 В мехе", f"{ENC_CB_PREFIX}joinmech:{state.encounter_id}"),
+        ],
+        [
             ("⚔️ Начать бой", f"{ENC_CB_PREFIX}start:{state.encounter_id}"),
         ],
     ]
+    return "\n".join(lines), rows
+
+
+def _render_hack_view(
+    state: EncounterState, char_store: CharacterStore | None
+) -> tuple[str, list[list[tuple[str, str]]]]:
+    active_tok = _current_turn_token(state)
+    uid = int(active_tok[2:]) if active_tok.startswith("p:") else 0
+    p = _find_participant(state, uid)
+    sel_e = state.enemies[state.selected_idx] if 0 <= state.selected_idx < len(state.enemies) else None
+    dist = get_combat_distance(p.position, sel_e.position) if (p and sel_e) else 2
+    lines = [
+        f"📡 <b>Кибердека и скрипты</b> — {html.escape(p.name) if p else 'Хакер'}",
+        f"🧠 RAM: <b>{p.ram if p else 0}/{p.max_ram if p else 0}</b> | 🎯 Цель: <b>{html.escape(sel_e.name) if sel_e else '—'}</b> (📏 {get_distance_label(dist)})",
+        "",
+    ]
+    rows: list[list[tuple[str, str]]] = []
+    if p is not None:
+        for skey, (stitle, rcost, dmin, dmax, _, _, sdesc) in HACK_SCRIPTS.items():
+            lines.append(f"• <b>{stitle}</b> (<code>{rcost} RAM</code>, <code>d{dmin}..d{dmax}</code>): {sdesc}")
+            if p.ram >= rcost and dmin <= dist <= dmax:
+                rows.append([(f"{stitle} (-{rcost} RAM)", f"{ENC_CB_PREFIX}hack:{state.encounter_id}:{skey}")])
+        if not p.deck_reloaded and p.ram < p.max_ram:
+            rows.append([("🔄 Перезагрузка деки (+2–3 RAM, 1 раз/бой)", f"{ENC_CB_PREFIX}deckrel:{state.encounter_id}")])
+    rows.append([("⬅️ Назад к бою", f"{ENC_CB_PREFIX}view:{state.encounter_id}")])
     return "\n".join(lines), rows
 
 
@@ -10884,6 +13061,8 @@ def _render_active_view(
 ) -> tuple[str, list[list[tuple[str, str]]]]:
     if state.view_mode == "pouch":
         return _render_pouch_view(state, char_store)
+    if state.view_mode == "hack":
+        return _render_hack_view(state, char_store)
 
     d_icon, d_name, _, _ = DIFFICULTIES.get(state.difficulty, DIFFICULTIES["medium"])
     f_icon, f_name = FACTIONS.get(state.resolved_faction, FACTIONS["random"])
@@ -10949,11 +13128,7 @@ def _render_active_view(
         uid = int(active_tok[2:])
         ap = _find_participant(state, uid)
         char = char_store.get_character(uid, ap.char_id) if (char_store and ap) else None
-        weapons = [
-            (eq_i, it)
-            for eq_i, it in (enumerate(char.equipment_items) if char else ())
-            if it.slot == "weapon"
-        ]
+        weapons = _get_participant_weapons(char, ap)
         if len(weapons) > 1:
             w_row: list[tuple[str, str]] = []
             for w_pos, (_, wit) in enumerate(weapons[:3]):
@@ -10987,27 +13162,42 @@ def _render_active_view(
             else:
                 ap_inj = get_injury_debuffs(ap.injuries) if ap is not None else get_injury_debuffs(None)
                 mode_row: list[tuple[str, str]] = []
+                eff_auto_cost = (
+                    (cur_w.auto_cost if is_lmg_weapon(cur_w) else min(cur_w.auto_cost, 6))
+                    if cur_w.max_ammo > 0
+                    else cur_w.auto_cost
+                )
                 if cur_w.allow_single and (cur_w.max_ammo <= 0 or cur_w.ammo >= 1):
                     lbl = "🎯 Выстрел (-1)" if cur_w.max_ammo > 0 else "🎯 Удар"
                     mode_row.append((lbl, f"{ENC_CB_PREFIX}atk:{state.encounter_id}:single"))
-                    if not ap_inj.block_aim_head:
-                        h_lbl = "💀 В голову (-1)" if cur_w.max_ammo > 0 else "💀 В голову"
-                        mode_row.append((h_lbl, f"{ENC_CB_PREFIX}atk:{state.encounter_id}:head"))
+                    if not ap_inj.block_aim_head and cur_w.max_ammo > 0 and not is_shotgun_weapon(cur_w):
+                        mode_row.append(("💀 В голову (-1)", f"{ENC_CB_PREFIX}atk:{state.encounter_id}:head"))
                 if cur_w.allow_burst and cur_w.max_ammo > 0 and cur_w.ammo >= cur_w.burst_cost:
                     mode_row.append((f"💥 Очередь (-{cur_w.burst_cost})", f"{ENC_CB_PREFIX}atk:{state.encounter_id}:burst"))
-                if cur_w.allow_auto and cur_w.max_ammo > 0 and cur_w.ammo >= cur_w.auto_cost:
-                    mode_row.append((f"🔥 Авто (-{cur_w.auto_cost})", f"{ENC_CB_PREFIX}atk:{state.encounter_id}:auto"))
+                if cur_w.allow_auto and cur_w.max_ammo > 0 and cur_w.ammo >= eff_auto_cost:
+                    mode_row.append((f"🔥 Авто (-{eff_auto_cost})", f"{ENC_CB_PREFIX}atk:{state.encounter_id}:auto"))
+                    sel_e = state.enemies[state.selected_idx] if 0 <= state.selected_idx < len(state.enemies) else None
+                    if sel_e is not None and any(
+                        e.is_alive and e.idx != sel_e.idx and e.position == sel_e.position
+                        for e in state.enemies
+                    ):
+                        mode_row.append((f"🔥 Веер 2ц (-{eff_auto_cost})", f"{ENC_CB_PREFIX}atk:{state.encounter_id}:auto_split"))
                 if mode_row:
                     rows.append(mode_row)
             aux_row: list[tuple[str, str]] = []
             if cur_w.max_ammo > 0:
                 aux_row.append(("🔄 Перезарядка", f"{ENC_CB_PREFIX}rel:{state.encounter_id}"))
-            aux_row.append(("🧱 Укрытие", f"{ENC_CB_PREFIX}cover:{state.encounter_id}"))
+            if not (ap is not None and ap.in_mech and ap.mech_class == "light_mech"):
+                aux_row.append(("🧱 Укрытие", f"{ENC_CB_PREFIX}cover:{state.encounter_id}"))
+            if ap is not None and ap.max_ram > 0:
+                aux_row.append((f"📡 Взлом ({ap.ram})", f"{ENC_CB_PREFIX}hackmenu:{state.encounter_id}"))
             aux_row.append(("🎒 Подсумки", f"{ENC_CB_PREFIX}pouch:{state.encounter_id}"))
             aux_row.append(("⏭ Пасс", f"{ENC_CB_PREFIX}skip:{state.encounter_id}"))
             rows.append(aux_row[:2])
             if len(aux_row) > 2:
-                rows.append(aux_row[2:])
+                rows.append(aux_row[2:4])
+            if len(aux_row) > 4:
+                rows.append(aux_row[4:])
             if ap is not None and not ap.moved_this_turn:
                 move_row: list[tuple[str, str]] = []
                 if ap.position > 0:
@@ -11017,18 +13207,16 @@ def _render_active_view(
                 if move_row:
                     rows.append(move_row)
         else:
-            rows.append(
-                [
-                    ("🥊 Удар вручную (1d4)", f"{ENC_CB_PREFIX}atk:{state.encounter_id}:single"),
-                    ("🧱 Укрытие", f"{ENC_CB_PREFIX}cover:{state.encounter_id}"),
-                ]
-            )
-            rows.append(
-                [
-                    ("🎒 Подсумки", f"{ENC_CB_PREFIX}pouch:{state.encounter_id}"),
-                    ("⏭ Пропустить", f"{ENC_CB_PREFIX}skip:{state.encounter_id}"),
-                ]
-            )
+            no_wpn_row1: list[tuple[str, str]] = [("🥊 Удар вручную (1d4)", f"{ENC_CB_PREFIX}atk:{state.encounter_id}:single")]
+            if not (ap is not None and ap.in_mech and ap.mech_class == "light_mech"):
+                no_wpn_row1.append(("🧱 Укрытие", f"{ENC_CB_PREFIX}cover:{state.encounter_id}"))
+            rows.append(no_wpn_row1)
+            no_wpn_row2: list[tuple[str, str]] = []
+            if ap is not None and ap.max_ram > 0:
+                no_wpn_row2.append((f"📡 Взлом ({ap.ram})", f"{ENC_CB_PREFIX}hackmenu:{state.encounter_id}"))
+            no_wpn_row2.append(("🎒 Подсумки", f"{ENC_CB_PREFIX}pouch:{state.encounter_id}"))
+            no_wpn_row2.append(("⏭ Пропустить", f"{ENC_CB_PREFIX}skip:{state.encounter_id}"))
+            rows.append(no_wpn_row2)
             if ap is not None and not ap.moved_this_turn:
                 move_row_nw: list[tuple[str, str]] = []
                 if ap.position > 0:
@@ -11176,6 +13364,55 @@ def render_encounter_message(
     return _render_active_view(state, char_store)
 
 
+def _trigger_companion_drone(
+    state: EncounterState,
+    part: EncounterParticipant,
+    char_store: CharacterStore | None,
+    rng: random.Random | None = None,
+) -> int:
+    """Trigger equipped companion drone at end of owner's turn; returns kills."""
+    if not part.is_alive or part.drone_hp <= 0 or part.drone_charges <= 0 or not part.drone_kind:
+        return 0
+    if part.drone_kind == "med":
+        return 0  # Med-drone triggers at START of owner's turn to clear Suppression / heal before action
+    r = rng or _ENC_RNG
+    kills = 0
+
+    alive_e = [e for e in state.enemies if e.is_alive]
+    if not alive_e:
+        return 0
+    tgt = state.enemies[state.selected_idx] if (0 <= state.selected_idx < len(state.enemies) and state.enemies[state.selected_idx].is_alive) else alive_e[0]
+    if part.drone_kind == "scout":
+        if part.attack_buff > 0:
+            return 0  # Do not stack or waste scout charge while +1 attack buff is already active
+        part.drone_charges -= 1
+        part.attack_buff += 1
+        state.combat_log.append(
+            f"🛸 <b>{html.escape(part.drone_name)}</b> подсвечивает {html.escape(tgt.name)} (+1 к след. атаке, ост. {part.drone_charges})."
+        )
+        return 0
+
+    # Combat drone: 1d20+2 vs evasion -> -1 PB and 1-2 damage through KZ
+    part.drone_charges -= 1
+    atk = roll_expression("1d20+2", rng=r)
+    if atk.is_d20_crit or (not atk.is_d20_fumble and atk.total >= tgt.evasion):
+        dmg = r.randint(1, 2)
+        if tgt.armor_durability > 0:
+            tgt.armor_durability = max(0, tgt.armor_durability - 1)
+        tgt.hp = max(0, tgt.hp - dmg)
+        state.combat_log.append(
+            f"🛸 <b>{html.escape(part.drone_name)}</b> → {html.escape(tgt.name)}: {atk.total}≥{tgt.evasion}, -{dmg} HP сквозь КЗ, -1 ПБ (ост. {part.drone_charges})."
+        )
+        if not tgt.is_alive:
+            kills += 1
+            state.combat_log.append(f"💀 <b>{html.escape(tgt.name)}</b> убит дроном!")
+    else:
+        state.combat_log.append(
+            f"🛸 <b>{html.escape(part.drone_name)}</b> → {html.escape(tgt.name)}: {atk.total}&lt;{tgt.evasion}, промах (ост. {part.drone_charges})."
+        )
+    return kills
+
+
 class EncounterStore:
     """SQLite persistence for active combat encounters."""
 
@@ -11234,6 +13471,8 @@ class EncounterStore:
                 ("view_mode", "TEXT NOT NULL DEFAULT 'main'"),
                 ("add_faction", "TEXT NOT NULL DEFAULT 'mercs'"),
                 ("round_num", "INTEGER NOT NULL DEFAULT 1"),
+                ("enemies_customized", "INTEGER NOT NULL DEFAULT 0"),
+                ("applied_mech_bonus", "REAL NOT NULL DEFAULT 0.0"),
             )
             for col_name, col_def in migrations:
                 if col_name not in cols:
@@ -11269,6 +13508,8 @@ class EncounterStore:
             view_mode=str(row["view_mode"] or "main") if "view_mode" in keys else "main",
             add_faction=str(row["add_faction"] or "mercs") if "add_faction" in keys else "mercs",
             round_num=max(1, int(row["round_num"] or 1)) if "round_num" in keys else 1,
+            enemies_customized=bool(row["enemies_customized"]) if "enemies_customized" in keys else False,
+            applied_mech_bonus=float(row["applied_mech_bonus"] or 0.0) if "applied_mech_bonus" in keys else 0.0,
         )
 
     def _save_state(self, conn: sqlite3.Connection, state: EncounterState) -> None:
@@ -11280,7 +13521,8 @@ class EncounterStore:
                 combat_log_json = ?, loot_dropped = ?, loot_drop_id = ?,
                 status = ?, participants_json = ?, turn_order_json = ?,
                 turn_pos = ?, selected_weapon_idx = ?, adjust_target = ?,
-                view_mode = ?, add_faction = ?, round_num = ?
+                view_mode = ?, add_faction = ?, round_num = ?, enemies_customized = ?,
+                applied_mech_bonus = ?
             WHERE encounter_id = ?
             """,
             (
@@ -11303,6 +13545,8 @@ class EncounterStore:
                 state.view_mode,
                 state.add_faction,
                 state.round_num,
+                1 if state.enemies_customized else 0,
+                float(state.applied_mech_bonus),
                 state.encounter_id,
             ),
         )
@@ -11597,16 +13841,24 @@ class EncounterStore:
                 conn.execute("ROLLBACK")
                 return False, "Бой не найден или устарел.", None, None
             state = self._row_to_state(row)
+            mech_bonus = sum(
+                (0.3 if p.mech_class == "exo" else (0.5 if p.mech_class == "suit" else 0.8))
+                for p in state.participants
+                if p.in_mech
+            )
             resolved_faction, enemies = generate_encounter(
                 difficulty=state.difficulty,
                 party_size=state.party_size,
                 faction=state.faction,
                 composition=state.composition,
                 rng=rng,
+                mech_budget_bonus=mech_bonus,
             )
             state.resolved_faction = resolved_faction
             state.enemies = enemies
             state.selected_idx = 0
+            state.enemies_customized = False
+            state.applied_mech_bonus = float(mech_bonus)
             state.combat_log = ["🔄 Состав противников обновлён."]
             state.loot_dropped = False
             state.loot_drop_id = ""
@@ -11684,6 +13936,7 @@ class EncounterStore:
                             e.name = f"{tmpl.name} #1"
                 enemy.name = f"{tmpl.name} #{same_count + 1}"
             state.enemies.append(enemy)
+            state.enemies_customized = True
             state.combat_log.append(f"➕ Добавлен враг: <b>{html.escape(enemy.name)}</b>")
             self._save_state(conn, state)
             conn.execute("COMMIT")
@@ -11712,6 +13965,7 @@ class EncounterStore:
                 conn.execute("ROLLBACK")
                 return False, "В бою должен остаться хотя бы 1 враг.", None, None
             removed = state.enemies.pop()
+            state.enemies_customized = True
             if state.selected_idx >= len(state.enemies):
                 state.selected_idx = len(state.enemies) - 1
             state.combat_log.append(f"➖ Убран враг: <b>{html.escape(removed.name)}</b>")
@@ -11723,7 +13977,7 @@ class EncounterStore:
             conn.close()
 
     def toggle_participant(
-        self, encounter_id: str, user_id: int, char_store: CharacterStore
+        self, encounter_id: str, user_id: int, char_store: CharacterStore, in_mech: bool = False
     ) -> tuple[bool, str, str | None, list[list[tuple[str, str]]] | None]:
         char = char_store.get_active_character(user_id)
         conn = self._connect()
@@ -11743,7 +13997,7 @@ class EncounterStore:
             existing_idx = next(
                 (i for i, p in enumerate(state.participants) if p.user_id == user_id), -1
             )
-            if existing_idx >= 0:
+            if existing_idx >= 0 and not in_mech:
                 left = state.participants.pop(existing_idx)
                 state.combat_log.append(f"🚪 <b>{html.escape(left.name)}</b> вышел из боя.")
                 alert = f"🚪 {left.name} вышел из боя"
@@ -11751,10 +14005,32 @@ class EncounterStore:
                 if char is None:
                     conn.execute("ROLLBACK")
                     return False, "Сначала создайте персонажа (/newchar в ЛС)!", None, None
-                part = _participant_from_char(user_id, char)
-                state.participants.append(part)
-                state.combat_log.append(f"🙋 <b>{html.escape(part.name)}</b> присоединился к бою!")
-                alert = f"✅ {part.name} в бою!"
+                if char.hp <= 0:
+                    conn.execute("ROLLBACK")
+                    return False, "⚠️ У персонажа 0 HP! Вылечите его перед входом в бой.", None, None
+                if in_mech:
+                    eff_mech = get_mech_effective_stats(char)
+                    if eff_mech is None or int(eff_mech["hp"]) <= 0:
+                        conn.execute("ROLLBACK")
+                        return False, "У персонажа нет целого меха/экзоскелета!", None, None
+                    if existing_idx >= 0 and state.participants[existing_idx].in_mech:
+                        left = state.participants.pop(existing_idx)
+                        state.combat_log.append(f"🚪 <b>{html.escape(left.name)}</b> вышел из боя.")
+                        alert = f"🚪 {left.name} вышел из боя"
+                    else:
+                        if existing_idx >= 0:
+                            state.participants.pop(existing_idx)
+                        part = _participant_from_char(user_id, char, position=0, in_mech=True)
+                        state.participants.append(part)
+                        state.combat_log.append(
+                            f"🤖 <b>{html.escape(part.name)}</b> вступает в бой в «{html.escape(part.mech_name)}»!"
+                        )
+                        alert = f"🤖 {part.name} в мехе!"
+                else:
+                    part = _participant_from_char(user_id, char)
+                    state.participants.append(part)
+                    state.combat_log.append(f"🙋 <b>{html.escape(part.name)}</b> присоединился к бою!")
+                    alert = f"✅ {part.name} в бою!"
             self._save_state(conn, state)
             conn.execute("COMMIT")
             text, kb = render_encounter_message(state, char_store)
@@ -11800,6 +14076,37 @@ class EncounterStore:
                 conn.execute("ROLLBACK")
                 return False, "Нет врагов для начала боя.", None, None
 
+            r_start = rng or _ENC_RNG
+            mech_bonus = sum(
+                (0.3 if p.mech_class == "exo" else (0.5 if p.mech_class == "suit" else 0.8))
+                for p in state.participants
+                if p.in_mech
+            )
+            mech_delta = max(0.0, float(mech_bonus) - float(state.applied_mech_bonus))
+            if not state.enemies_customized and mech_delta >= 0.3 and len(state.enemies) < 8:
+                _, f_pool = _pick_faction_pool(state.resolved_faction, r_start)
+                rem = mech_delta
+                added_names: list[str] = []
+                while rem >= 0.3 and len(state.enemies) < 8:
+                    cands = [t for t in f_pool if t.power_cost <= rem + 0.35]
+                    if not cands and not added_names and f_pool:
+                        min_cost = min(t.power_cost for t in f_pool)
+                        cands = [t for t in f_pool if t.power_cost <= min_cost + 0.1]
+                    if not cands:
+                        break
+                    pick = r_start.choice(cands)
+                    new_e = _instantiate_enemy(pick, len(state.enemies), 1.0, r_start)
+                    state.enemies.append(new_e)
+                    added_names.append(new_e.name)
+                    rem -= pick.power_cost
+                    if rem < 0.55:
+                        break
+                state.applied_mech_bonus = float(mech_bonus)
+                if added_names:
+                    state.combat_log.append(
+                        f"🤖 Подкрепление врагов под технику отряда: {', '.join(html.escape(n) for n in added_names)}."
+                    )
+
             order_entries: list[tuple[int, int, str]] = []
             for p_idx, p in enumerate(state.participants):
                 if p.user_id in refreshed_chars:
@@ -11808,12 +14115,14 @@ class EncounterStore:
                         refreshed_chars[p.user_id],
                         position=p.position,
                         moved_this_turn=False,
+                        in_mech=p.in_mech,
                     )
                     state.participants[p_idx] = p
                 inj = get_injury_debuffs(p.injuries)
                 eff_max_e = max(5, p.max_energy - inj.max_energy_pen)
                 _, _, _, en_init_pen = get_energy_debuffs(min(p.energy, eff_max_e), eff_max_e)
-                init_mod = p.reaction + en_init_pen + p.effect_init + inj.init_pen
+                eff_rea = p.mech_rea if (p.in_mech and p.mech_hp > 0) else p.reaction
+                init_mod = min(COMBAT_REACTION_CAP, eff_rea) + en_init_pen + p.effect_init + inj.init_pen + p.mech_init_bonus
                 expr = (
                     f"1d20+{init_mod}"
                     if init_mod > 0
@@ -11948,7 +14257,7 @@ class EncounterStore:
         if char is None:
             return False, "Персонаж не найден.", None, None
 
-        weapons = [(i, it) for i, it in enumerate(char.equipment_items) if it.slot == "weapon"]
+        weapons = _get_participant_weapons(char, p)
         if weapons:
             w_pos = min(state.selected_weapon_idx, len(weapons) - 1)
             eq_idx, weapon = weapons[w_pos]
@@ -11967,25 +14276,33 @@ class EncounterStore:
             base_dmg_expr = "1d4"
             atk_bonus = 0
 
-        inj = get_injury_debuffs(char.injuries)
-        if mode == "head" and inj.block_aim_head:
-            return False, "⚠️ Травма глаз или пальцев не позволяет целиться в голову!", None, None
+        is_melee = weapon is None or weapon.max_ammo <= 0
+        is_split_auto = mode == "auto_split"
+        eff_mode = "auto" if is_split_auto else mode
 
-        if mode == "burst":
+        inj = get_injury_debuffs(char.injuries)
+        if eff_mode == "head":
+            if is_melee or is_shotgun_weapon(weapon):
+                return False, "⚠️ Прицел в голову недоступен для дробовиков и ближнего боя.", None, None
+            if inj.block_aim_head:
+                return False, "⚠️ Травма глаз или пальцев не позволяет целиться в голову!", None, None
+
+        if eff_mode == "burst":
             cost = weapon.burst_cost if weapon else 3
             mode_mod = -1
             shots = 1
             dmg_expr = boost_burst_damage_expr(base_dmg_expr)
             mode_name = "Очередь"
-        elif mode == "auto":
-            cost = weapon.auto_cost if weapon else 8
+        elif eff_mode == "auto":
+            is_lmg = is_lmg_weapon(weapon)
+            shots = 4 if is_lmg else 3
+            cost = (weapon.auto_cost if is_lmg else min(weapon.auto_cost, 6)) if weapon else (8 if is_lmg else 6)
             mode_mod = -2
-            shots = 4
             dmg_expr = base_dmg_expr
-            mode_name = "Авто"
-        elif mode == "head":
+            mode_name = "Авто (2 цели)" if is_split_auto else "Авто"
+        elif eff_mode == "head":
             cost = 1 if (weapon and weapon.max_ammo > 0) else 0
-            mode_mod = -4
+            mode_mod = -5
             shots = 1
             dmg_expr = boost_headshot_damage_expr(base_dmg_expr)
             mode_name = "В голову"
@@ -11997,43 +14314,64 @@ class EncounterStore:
             mode_name = "Выстрел"
 
         if weapon is not None and weapon.max_ammo > 0 and cost > 0:
-            ok_ammo, msg_ammo, updated_char, _ = char_store.spend_weapon_ammo(
-                user_id, p.char_id, eq_idx, cost
-            )
-            if not ok_ammo or updated_char is None:
-                return False, msg_ammo, None, None
+            if weapon.ammo < cost:
+                return False, f"⚠️ Недостаточно патронов ({weapon.ammo}/{cost})!", None, None
+            if eff_mode != "auto" and eq_idx >= 0:
+                ok_ammo, msg_ammo, updated_char, _ = char_store.spend_weapon_ammo(
+                    user_id, p.char_id, eq_idx, cost
+                )
+                if not ok_ammo or updated_char is None:
+                    return False, msg_ammo, None, None
 
-        is_melee = weapon is None or weapon.max_ammo <= 0
         sel_idx_pre = state.selected_idx
         if not (0 <= sel_idx_pre < len(state.enemies)) or not state.enemies[sel_idx_pre].is_alive:
             sel_idx_pre = next((e.idx for e in state.enemies if e.is_alive), sel_idx_pre)
         target_pre = state.enemies[sel_idx_pre] if 0 <= sel_idx_pre < len(state.enemies) else None
         dist_val = get_combat_distance(p.position, target_pre.position if target_pre else 1)
         if is_melee and target_pre is not None:
-            enemy_has_vanguard = any(e.is_alive and e.position == 0 for e in state.enemies)
-            if (target_pre.position > 0 and enemy_has_vanguard) or dist_val >= 3:
+            enemy_has_front = any(e.is_alive and e.position < target_pre.position for e in state.enemies)
+            can_reach_rear = p.position == 0 and not enemy_has_front
+            if (target_pre.position > 0 and enemy_has_front) or (dist_val >= 2 and not can_reach_rear):
                 return (
                     False,
-                    "⚠️ Врага прикрывает Авангард или цель слишком далеко для ближнего боя! Подойдите вперёд.",
+                    "⚠️ Врага прикрывает Авангард/передняя линия или цель слишком далеко для ближнего боя! Подойдите вперёд.",
                     None,
                     None,
                 )
+            if can_reach_rear and dist_val >= 2:
+                dist_val = 1
         dist_mod = get_weapon_distance_mod(weapon, dist_val)
-        reaction = char.stats.get("Реакция", 0)
-        strength = char.stats.get("Сила", 0)
-        base_stat_atk = max(reaction, strength) if is_melee else reaction
+        if dist_mod < 0 and p.dist_fix > 0:
+            dist_mod = min(0, dist_mod + p.dist_fix)
+        in_live_mech = p.in_mech and p.mech_hp > 0
+        reaction = min(COMBAT_REACTION_CAP, p.mech_rea if in_live_mech else char.stats.get("Реакция", 0))
+        strength = p.mech_str if in_live_mech else get_effective_strength(char)
+        if is_lmg_weapon(weapon) and strength >= 3 and dist_val == 0:
+            dist_mod = -1  # Strong operator controls LMG recoil at point-blank (-1 instead of -2)
+        if is_shotgun_weapon(weapon) and dist_val == 0:
+            dmg_expr = apply_damage_bonus(dmg_expr, 2)
+        elif is_sniper_weapon(weapon) and dist_val <= 1:
+            dmg_expr = apply_damage_bonus(dmg_expr, -2)
+
         if is_melee:
+            base_stat_atk = strength if is_heavy_melee_weapon(weapon) else max(reaction, strength)
             base_str = max(0, strength) // 2 if inj.halve_melee_str else max(0, strength)
             melee_dmg_bonus = base_str + inj.melee_dmg_pen
         else:
+            base_stat_atk = reaction
             melee_dmg_bonus = 0
         sup_pen = (-2 + inj.suppress_extra_pen) if p.suppressed else 0
         eff_max_e = get_effective_max_energy(char)
         _, en_atk_pen, _, _ = get_energy_debuffs(min(char.energy, eff_max_e), eff_max_e)
         eff_atk, _, _, _ = get_active_effects_totals(char)
-        two_hand_pen = inj.two_handed_atk_pen if is_two_handed_weapon(weapon) else 0
-        heavy_str_pen = -1 if (strength < 0 and is_two_handed_weapon(weapon)) else 0
-        aim_h_pen = inj.aim_head_pen if mode == "head" else 0
+        two_hand_pen = (inj.two_handed_atk_pen if is_two_handed_weapon(weapon) else 0) if eq_idx >= 0 else 0
+        if eff_mode == "auto" and is_lmg_weapon(weapon):
+            heavy_str_pen = -1 if strength <= 0 else 0
+        else:
+            heavy_str_pen = -1 if (strength < 0 and is_two_handed_weapon(weapon)) else 0
+        aim_h_pen = inj.aim_head_pen if eff_mode == "head" else 0
+        first_atk_b = p.first_atk_bonus if (p.first_atk_bonus > 0 and p.first_atk_used_round != state.round_num) else 0
+        mech_atk_b = p.mech_atk_bonus if in_live_mech else 0
         total_atk_mod = (
             base_stat_atk
             + atk_bonus
@@ -12047,6 +14385,8 @@ class EncounterStore:
             + two_hand_pen
             + heavy_str_pen
             + aim_h_pen
+            + first_atk_b
+            + mech_atk_b
         )
         atk_expr = (
             f"1d20+{total_atk_mod}"
@@ -12084,6 +14424,18 @@ class EncounterStore:
                 t_idx = alive_e[0]
                 state.selected_idx = t_idx
             target = state.enemies[t_idx]
+            second_target = (
+                next(
+                    (
+                        e
+                        for e in state.enemies
+                        if e.is_alive and e.idx != target.idx and e.position == target.position
+                    ),
+                    None,
+                )
+                if is_split_auto
+                else None
+            )
 
             shot_notes: list[str] = []
             total_hp_dmg = 0
@@ -12091,22 +14443,29 @@ class EncounterStore:
             hits = 0
             misfired = False
             shots_done = 0
+            bullets_fired = 0
             crits_done = 0
             misfires_done = 0
             kills_done = 0
             r_gen = rng or _ENC_RNG
-            target_eva = target.evasion + (
-                1
-                if ("укрытия" in target.trait.lower() and sum(1 for x in state.enemies if x.is_alive) > 1)
-                else 0
-            )
-            for _ in range(shots):
-                if not target.is_alive:
+            alive_enemies_cnt = sum(1 for x in state.enemies if x.is_alive)
+            shots_by_target: dict[int, int] = {}
+            killed_targets: list[EncounterEnemy] = []
+
+            for s_i in range(shots):
+                cur_t = target if (second_target is None or s_i % 2 == 0 or not second_target.is_alive) else second_target
+                if not cur_t.is_alive:
+                    cur_t = second_target if (second_target is not None and second_target.is_alive) else target
+                if not cur_t.is_alive:
                     break
+                cur_eva = cur_t.evasion + (
+                    1 if ("укрытия" in cur_t.trait.lower() and alive_enemies_cnt > 1) else 0
+                )
                 shots_done += 1
                 atk_res = roll_expression(atk_expr, rng=rng)
                 hand_jam = (
-                    weapon is not None
+                    eq_idx >= 0
+                    and weapon is not None
                     and weapon.max_ammo > 0
                     and not atk_res.is_d20_crit
                     and not atk_res.is_d20_fumble
@@ -12120,18 +14479,25 @@ class EncounterStore:
                         part.jammed_weapons = (*part.jammed_weapons, eq_idx)
                     shot_notes.append("💥ОСЕЧКА (травма кисти): клин!" if hand_jam else "💥ОСЕЧКА (1): клин!")
                     break
+                bullets_fired += 1
+                shots_by_target[cur_t.idx] = shots_by_target.get(cur_t.idx, 0) + 1
                 if atk_res.is_d20_crit:
                     crits_done += 1
-                hit = atk_res.is_d20_crit or (not atk_res.is_d20_fumble and atk_res.total >= target_eva)
+                hit = atk_res.is_d20_crit or (not atk_res.is_d20_fumble and atk_res.total >= cur_eva)
+                t_prefix = f"[{cur_t.name}] " if second_target is not None else ""
                 if hit:
                     hits += 1
                     dmg_val = max(1, roll_expression(dmg_expr, rng=rng).total + melee_dmg_bonus)
                     if atk_res.is_d20_crit:
                         dmg_val += 2
-                    kz_used = target.armor_kz
-                    if mode == "head" and not (target.role == "boss" and "Мех" in target.name):
-                        # Infantry heads are slightly less protected than torso armor
+                    kz_used = cur_t.effective_kz
+                    if eff_mode == "head" and not _is_mechanical_enemy(cur_t):
                         eff_override_kz = max(0, kz_used - 1)
+                    elif eq_idx == -2 and part.mech_weapon_key == "mw_emitter":
+                        eff_override_kz = max(0, kz_used - 2)
+                    elif is_melee:
+                        melee_ignore = 2 if is_heavy_melee_weapon(weapon) else 1
+                        eff_override_kz = max(0, kz_used - melee_ignore)
                     else:
                         eff_override_kz = kz_used
                     if atk_res.is_d20_crit and eff_override_kz > 0:
@@ -12139,37 +14505,71 @@ class EncounterStore:
                     ares = resolve_armor_hit(
                         dmg_val,
                         eff_override_kz,
-                        target.armor_durability,
-                        target.max_armor_durability,
+                        cur_t.armor_durability,
+                        cur_t.max_armor_durability,
                     )
-                    dur_loss = 0 if (ares.ricochet and "гасит" in target.trait.lower()) else ares.durability_loss
-                    pb_loss = dur_loss + (1 if mode == "burst" and target.armor_durability > 0 else 0)
-                    target.armor_durability = max(0, target.armor_durability - pb_loss)
-                    target.hp = max(0, target.hp - ares.hp_damage)
+                    dur_loss = 0 if (ares.ricochet and "гасит" in cur_t.trait.lower()) else ares.durability_loss
+                    pb_loss = dur_loss + (1 if eff_mode == "burst" and cur_t.armor_durability > 0 else 0)
+                    cur_t.armor_durability = max(0, cur_t.armor_durability - pb_loss)
+                    was_alive = cur_t.is_alive
+                    cur_t.hp = max(0, cur_t.hp - ares.hp_damage)
+                    if was_alive and not cur_t.is_alive:
+                        killed_targets.append(cur_t)
                     total_hp_dmg += ares.hp_damage
                     total_pb_loss += pb_loss
                     crit_tag = "💥КРИТ " if atk_res.is_d20_crit else ""
                     if ares.ricochet:
-                        shot_notes.append(f"{crit_tag}{atk_res.total}≥{target_eva}: рикошет")
+                        shot_notes.append(f"{t_prefix}{crit_tag}{atk_res.total}≥{cur_eva}: рикошет")
                     else:
-                        shot_notes.append(f"{crit_tag}{atk_res.total}≥{target_eva}: -{ares.hp_damage}HP")
+                        shot_notes.append(f"{t_prefix}{crit_tag}{atk_res.total}≥{cur_eva}: -{ares.hp_damage}HP")
                 else:
-                    if mode == "auto" and not atk_res.is_d20_fumble and target.armor_durability > 0:
-                        target.armor_durability = max(0, target.armor_durability - 1)
+                    if eff_mode == "auto" and not atk_res.is_d20_fumble and cur_t.armor_durability > 0:
+                        cur_t.armor_durability = max(0, cur_t.armor_durability - 1)
                         total_pb_loss += 1
-                    shot_notes.append(f"{atk_res.total}&lt;{target_eva}: промах")
+                    shot_notes.append(f"{t_prefix}{atk_res.total}&lt;{cur_eva}: промах")
 
-            if mode == "auto" and target.is_alive:
-                target.suppressed = True
+            if eff_mode == "auto" and bullets_fired > 0:
+                if second_target is None:
+                    if target.is_alive:
+                        target.suppressed = True
+                else:
+                    # Main target is suppressed if hit by >=1 shot; LMG (4 shots, 2+2) can suppress both on >=2 shots each
+                    if target.is_alive and shots_by_target.get(target.idx, 0) > 0:
+                        target.suppressed = True
+                    if (
+                        is_lmg_weapon(weapon)
+                        and second_target.is_alive
+                        and shots_by_target.get(second_target.idx, 0) >= 2
+                    ):
+                        second_target.suppressed = True
+
+            auto_ammo_to_spend = 0
+            ammo_note = ""
+            if eff_mode == "auto" and weapon is not None and weapon.max_ammo > 0 and cost > 0:
+                per_shot = max(1, cost // max(1, shots))
+                auto_ammo_to_spend = min(cost, bullets_fired * per_shot + (1 if misfired else 0))
+                if auto_ammo_to_spend < cost:
+                    ammo_note = f" (патр. -{auto_ammo_to_spend}/{cost})"
 
             pb_info = f", -ПБ {total_pb_loss}" if total_pb_loss > 0 else ""
+            tgt_label = (
+                f"{html.escape(target.name)} + {html.escape(second_target.name)}"
+                if second_target is not None
+                else html.escape(target.name)
+            )
             state.combat_log.append(
                 f"🔫 <b>{html.escape(part.name)}</b> [{mode_name} • {html.escape(w_name)}] → "
-                f"<b>{html.escape(target.name)}</b>: " + ", ".join(shot_notes) + pb_info
+                f"<b>{tgt_label}</b>: " + ", ".join(shot_notes) + pb_info + ammo_note
             )
-            if not target.is_alive:
+            for kt in killed_targets:
                 kills_done += 1
-                state.combat_log.append(f"💀 <b>{html.escape(target.name)}</b> убит!")
+                state.combat_log.append(f"💀 <b>{html.escape(kt.name)}</b> убит!")
+            if eq_idx == -2 and weapon is not None and weapon.max_ammo > 0 and cost > 0:
+                spent_m = auto_ammo_to_spend if eff_mode == "auto" else cost
+                part.mech_ammo = max(0, part.mech_ammo - spent_m)
+            if first_atk_b > 0:
+                part.first_atk_used_round = state.round_num
+            kills_done += _trigger_companion_drone(state, part, char_store, r_gen)
 
             bleed_updates = _advance_turn_and_check_victory(state)
             self._save_state(conn, state)
@@ -12183,19 +14583,23 @@ class EncounterStore:
                 misfires=misfires_done,
                 kills=kills_done,
             )
-            text, kb = render_encounter_message(state, char_store)
-            alert = (
-                f"💥 Осечка! {w_name} заклинило!"
-                if misfired
-                else (
-                    f"🎯 {mode_name}: -{total_hp_dmg} HP ({target.name})"
-                    if hits > 0 and total_hp_dmg > 0
-                    else (f"🛡 Рикошет / стачивание ПБ ({target.name})" if hits > 0 else f"💨 Промах по {target.name}")
-                )
-            )
-            return True, alert, text, kb
+            text, kb = None, None
         finally:
             conn.close()
+        if eff_mode == "auto" and auto_ammo_to_spend > 0 and eq_idx >= 0:
+            char_store.spend_weapon_ammo(user_id, p.char_id, eq_idx, auto_ammo_to_spend)
+        fresh_state = self.get_encounter(encounter_id) or state
+        text, kb = render_encounter_message(fresh_state, char_store)
+        alert = (
+            f"💥 Осечка! {w_name} заклинило!"
+            if misfired
+            else (
+                f"🎯 {mode_name}: -{total_hp_dmg} HP ({target.name})"
+                if hits > 0 and total_hp_dmg > 0
+                else (f"🛡 Рикошет / стачивание ПБ ({target.name})" if hits > 0 else f"💨 Промах по {target.name}")
+            )
+        )
+        return True, alert, text, kb
 
     def reload_active_player_weapon(
         self,
@@ -12214,13 +14618,20 @@ class EncounterStore:
         char = char_store.get_character(user_id, p.char_id)
         if char is None:
             return False, "Персонаж не найден.", None, None
-        weapons = [(i, it) for i, it in enumerate(char.equipment_items) if it.slot == "weapon"]
+        weapons = _get_participant_weapons(char, p)
         if not weapons:
             return False, "Нет оружия в снаряжении.", None, None
         eq_idx, w = weapons[min(state.selected_weapon_idx, len(weapons) - 1)]
-        ok, msg, _ = char_store.reload_weapon_from_rig(user_id, p.char_id, eq_idx)
-        if not ok:
-            return False, msg, None, None
+        if eq_idx == -2:
+            if p.mech_max_ammo <= 0:
+                return False, "Это оружие не требует перезарядки.", None, None
+            if p.mech_ammo >= p.mech_max_ammo and eq_idx not in p.jammed_weapons:
+                return False, f"{w.name} уже полностью заряжено.", None, None
+            msg = f"{w.name}: батарея/лента перезаряжена ({p.mech_max_ammo}/{p.mech_max_ammo})."
+        else:
+            ok, msg, _ = char_store.reload_weapon_from_rig(user_id, p.char_id, eq_idx)
+            if not ok:
+                return False, msg, None, None
 
         conn = self._connect()
         try:
@@ -12233,8 +14644,13 @@ class EncounterStore:
                 return False, "Бой не найден.", None, None
             state = self._row_to_state(row)
             part = _find_participant(state, user_id)
+            if part is not None and eq_idx == -2:
+                part.mech_ammo = part.mech_max_ammo
             if part is not None and eq_idx in part.jammed_weapons:
                 part.jammed_weapons = tuple(j for j in part.jammed_weapons if j != eq_idx)
+            if part is not None:
+                part.suppressed = False
+                _trigger_companion_drone(state, part, char_store, _ENC_RNG)
             state.combat_log.append(f"🔄 <b>{html.escape(p.name)}</b>: {html.escape(msg)}")
             bleed_updates = _advance_turn_and_check_victory(state)
             self._save_state(conn, state)
@@ -12271,11 +14687,16 @@ class EncounterStore:
             if p is None:
                 conn.execute("ROLLBACK")
                 return False, "Участник не найден.", None, None
-            cov_bonus = max(0, 3 + get_injury_debuffs(p.injuries).cover_bonus_pen)
+            if p.in_mech and p.mech_hp > 0 and p.mech_class == "light_mech":
+                conn.execute("ROLLBACK")
+                return False, "🤖 Лёгкий мех не может занимать укрытие!", None, None
+            cov_bonus = max(0, 2 + get_injury_debuffs(p.injuries).cover_bonus_pen)
             p.in_cover = True
+            p.suppressed = False
             state.combat_log.append(
                 f"🧱 <b>{html.escape(p.name)}</b> занимает укрытие (+{cov_bonus} к уклонению до след. хода)."
             )
+            _trigger_companion_drone(state, p, char_store, _ENC_RNG)
             bleed_updates = _advance_turn_and_check_victory(state)
             self._save_state(conn, state)
             conn.execute("COMMIT")
@@ -12302,7 +14723,7 @@ class EncounterStore:
         char = char_store.get_character(user_id, p.char_id)
         if char is None:
             return False, "Персонаж не найден.", None, None
-        weapons = [(i, it) for i, it in enumerate(char.equipment_items) if it.slot == "weapon"]
+        weapons = _get_participant_weapons(char, p)
         if not weapons:
             return False, "Нет оружия.", None, None
         eq_idx, w = weapons[min(state.selected_weapon_idx, len(weapons) - 1)]
@@ -12322,6 +14743,8 @@ class EncounterStore:
             part = _find_participant(state, user_id)
             if part is not None:
                 part.jammed_weapons = tuple(j for j in part.jammed_weapons if j != eq_idx)
+                part.suppressed = False
+                _trigger_companion_drone(state, part, char_store, _ENC_RNG)
                 state.combat_log.append(
                     f"🔧 <b>{html.escape(part.name)}</b> устраняет клин ({html.escape(w.name)})."
                 )
@@ -12470,6 +14893,9 @@ class EncounterStore:
                 alert = "⚡ ЭМИ-импульс сработал!" if is_emp else "💣 Граната взорвалась!"
 
             state.combat_log.append(log_msg)
+            if part_idx >= 0:
+                state.participants[part_idx].suppressed = False
+                grenade_kills += _trigger_companion_drone(state, state.participants[part_idx], char_store, rng)
             state.view_mode = "main"
             bleed_updates = _advance_turn_and_check_victory(state)
             self._save_state(conn, state)
@@ -12477,6 +14903,188 @@ class EncounterStore:
             _apply_bleed_updates(char_store, bleed_updates)
             if grenade_kills > 0:
                 char_store.increment_combat_stats(user_id, p.char_id, kills=grenade_kills)
+            text, kb = render_encounter_message(state, char_store)
+            return True, alert, text, kb
+        finally:
+            conn.close()
+
+    def reload_deck(
+        self,
+        encounter_id: str,
+        user_id: int,
+        char_store: CharacterStore,
+        rng: random.Random | None = None,
+    ) -> tuple[bool, str, str | None, list[list[tuple[str, str]]] | None]:
+        r = rng or _ENC_RNG
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM encounters WHERE encounter_id = ?", (encounter_id,)
+            ).fetchone()
+            if row is None:
+                conn.execute("ROLLBACK")
+                return False, "Бой не найден.", None, None
+            state = self._row_to_state(row)
+            if state.status != "active":
+                conn.execute("ROLLBACK")
+                return False, "Бой не активен.", None, None
+            if _current_turn_token(state) != f"p:{user_id}":
+                conn.execute("ROLLBACK")
+                return False, "⏳ Сейчас не ваш ход!", None, None
+            p = _find_participant(state, user_id)
+            if p is None or p.max_ram <= 0:
+                conn.execute("ROLLBACK")
+                return False, "У персонажа нет кибердеки.", None, None
+            if p.deck_reloaded:
+                conn.execute("ROLLBACK")
+                return False, "Перезагрузка деки доступна только 1 раз за бой.", None, None
+            gain = r.randint(2, 3)
+            old_r = p.ram
+            p.ram = min(p.max_ram, p.ram + gain)
+            p.deck_reloaded = True
+            p.suppressed = False
+            state.view_mode = "main"
+            state.combat_log.append(
+                f"🔄 <b>{html.escape(p.name)}</b> перезагружает деку (+{p.ram - old_r} RAM → {p.ram}/{p.max_ram})."
+            )
+            _trigger_companion_drone(state, p, char_store, r)
+            bleed_updates = _advance_turn_and_check_victory(state)
+            self._save_state(conn, state)
+            conn.execute("COMMIT")
+            _apply_bleed_updates(char_store, bleed_updates)
+            text, kb = render_encounter_message(state, char_store)
+            return True, f"🔄 Дека перезагружена (+{p.ram - old_r} RAM)!", text, kb
+        finally:
+            conn.close()
+
+    def hack_enemy(
+        self,
+        encounter_id: str,
+        user_id: int,
+        script_key: str,
+        char_store: CharacterStore,
+        rng: random.Random | None = None,
+    ) -> tuple[bool, str, str | None, list[list[tuple[str, str]]] | None]:
+        meta = HACK_SCRIPTS.get(script_key)
+        if meta is None:
+            return False, "Неизвестный скрипт.", None, None
+        stitle, rcost, dmin, dmax, sl_mod, needs_tech, _ = meta
+        r = rng or _ENC_RNG
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM encounters WHERE encounter_id = ?", (encounter_id,)
+            ).fetchone()
+            if row is None:
+                conn.execute("ROLLBACK")
+                return False, "Бой не найден.", None, None
+            state = self._row_to_state(row)
+            if state.status != "active":
+                conn.execute("ROLLBACK")
+                return False, "Бой не активен.", None, None
+            if _current_turn_token(state) != f"p:{user_id}":
+                conn.execute("ROLLBACK")
+                return False, "⏳ Сейчас не ваш ход!", None, None
+            p = _find_participant(state, user_id)
+            if p is None or p.max_ram <= 0:
+                conn.execute("ROLLBACK")
+                return False, "У персонажа нет кибердеки.", None, None
+            if p.ram < rcost:
+                conn.execute("ROLLBACK")
+                return False, f"Недостаточно RAM ({p.ram}/{rcost}).", None, None
+            char = char_store.get_character(user_id, p.char_id)
+            if char is None:
+                conn.execute("ROLLBACK")
+                return False, "Персонаж не найден.", None, None
+            t_idx = state.selected_idx
+            if not (0 <= t_idx < len(state.enemies)) or not state.enemies[t_idx].is_alive:
+                conn.execute("ROLLBACK")
+                return False, "Выберите живую цель.", None, None
+            tgt = state.enemies[t_idx]
+            dist = get_combat_distance(p.position, tgt.position)
+            if not (dmin <= dist <= dmax):
+                conn.execute("ROLLBACK")
+                return False, f"Цель вне дистанции скрипта (d{dist}, нужно d{dmin}..d{dmax}).", None, None
+            is_tech = _is_mechanical_enemy(tgt)
+            is_cyborg = _is_cyborg_enemy(tgt)
+            if script_key == "short_circuit":
+                if not (is_tech or is_cyborg):
+                    conn.execute("ROLLBACK")
+                    return False, "Замыкание работает только по технике, дронам, мехам или киборгам.", None, None
+            elif needs_tech and not is_tech:
+                conn.execute("ROLLBACK")
+                return False, "Этот скрипт работает только по технике/дронам/мехам.", None, None
+            if script_key == "hijack" and tgt.role == "boss":
+                conn.execute("ROLLBACK")
+                return False, "Ледокол-защита босса блокирует Перехват!", None, None
+            if script_key == "hijack" and tgt.hijack_used:
+                conn.execute("ROLLBACK")
+                return False, "Перехват уже применялся к этой цели в этом бою.", None, None
+
+            base_sl = 14 if ("мех" in tgt.name.lower() or tgt.role == "boss") else (11 if is_tech else 13)
+            sl = base_sl + sl_mod
+            h_inj = get_injury_debuffs(char.injuries)
+            h_sup = (-2 + h_inj.suppress_extra_pen) if p.suppressed else 0
+            int_mod = get_effective_intellect(char) + p.deck_bonus + h_sup
+            roll = roll_expression(f"1d20{int_mod:+d}" if int_mod != 0 else "1d20", rng=r)
+            p.ram = max(0, p.ram - rcost)
+            state.view_mode = "main"
+
+            if roll.is_d20_fumble or (not roll.is_d20_crit and roll.total < sl):
+                fb_note = ""
+                if roll.is_d20_fumble:
+                    p.ram = max(0, p.ram - 1)
+                    p.suppressed = True  # Survives until end of hacker's NEXT turn
+                    fb_note = " 💥 Обратная связь: -1 RAM и Подавление!"
+                else:
+                    p.suppressed = False
+                state.combat_log.append(
+                    f"📡 <b>{html.escape(p.name)}</b> [{stitle}] → {html.escape(tgt.name)}: провал {roll.total}&lt;СЛ {sl}.{fb_note}"
+                )
+                alert = f"❌ Взлом провален ({roll.total}<СЛ {sl})"
+            else:
+                p.suppressed = False
+                crit = roll.is_d20_crit
+                if script_key == "short_circuit":
+                    expr = ("3d4" if is_tech else "2d4") if crit else ("2d4" if is_tech else "1d4+1")
+                    dmg = roll_expression(expr, rng=r).total
+                    tgt.hp = max(0, tgt.hp - dmg)
+                    if crit:
+                        tgt.suppressed = True
+                    eff_msg = f"-{dmg} HP сквозь КЗ" + (" + Подавление" if crit else "")
+                elif script_key == "optic_jam":
+                    tgt.suppressed = True
+                    tgt.optic_jammed = True
+                    is_melee_e = _is_melee_enemy_text(tgt.name.lower(), tgt.trait.lower())
+                    if crit and not is_melee_e:
+                        tgt.jammed = True
+                    jam_note = " + 💥 Клин/сбой систем!" if (crit and not is_melee_e) else ""
+                    eff_msg = "Подавление (-2 атк), срыв укрытия/уклонения" + jam_note
+                elif script_key == "ping_vuln":
+                    tgt.ping_vuln_owner_id = p.user_id
+                    tgt.ping_vuln_cycles = 2 if crit else 1
+                    eff_msg = f"-2 укл, -1 КЗ ({'2 цикла' if crit else 'до след. хода'})"
+                else:  # hijack
+                    tgt.hijack_used = True
+                    tgt.hijacked_turns = 2 if crit else 1
+                    eff_msg = f"перехвачен на {tgt.hijacked_turns} ход(а)!"
+                state.combat_log.append(
+                    f"📡 <b>{html.escape(p.name)}</b> [{stitle}] → <b>{html.escape(tgt.name)}</b> ({roll.total}≥СЛ {sl}): {eff_msg}"
+                )
+                if not tgt.is_alive:
+                    state.combat_log.append(f"💀 <b>{html.escape(tgt.name)}</b> уничтожен взломом!")
+                    char_store.increment_combat_stats(user_id, p.char_id, kills=1)
+                alert = f"📡 Успех: {eff_msg}"
+
+            kills_d = _trigger_companion_drone(state, p, char_store, r)
+            if kills_d > 0:
+                char_store.increment_combat_stats(user_id, p.char_id, kills=kills_d)
+            bleed_updates = _advance_turn_and_check_victory(state)
+            self._save_state(conn, state)
+            conn.execute("COMMIT")
+            _apply_bleed_updates(char_store, bleed_updates)
             text, kb = render_encounter_message(state, char_store)
             return True, alert, text, kb
         finally:
@@ -12506,6 +15114,142 @@ class EncounterStore:
 
         low_ename = enemy.name.lower()
         low_trait = enemy.trait.lower()
+
+        # 0. Hijacked enemy attacks a random alive ally instead of players
+        if enemy.hijacked_turns > 0:
+            allies = [e for e in state.enemies if e.is_alive and e.idx != enemy.idx]
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute("SELECT * FROM encounters WHERE encounter_id = ?", (encounter_id,)).fetchone()
+                if row is None:
+                    conn.execute("ROLLBACK")
+                    return False, "Бой не найден.", None, None
+                state = self._row_to_state(row)
+                cur_e = state.enemies[e_idx]
+                cur_e.hijacked_turns = max(0, cur_e.hijacked_turns - 1)
+                cur_e.suppressed = False
+                cur_e.optic_jammed = False
+                if allies:
+                    ally = r.choice(allies)
+                    t_ally = state.enemies[ally.idx]
+                    atk_r = roll_expression(cur_e.attack_expr, rng=r)
+                    if atk_r.is_d20_crit or (not atk_r.is_d20_fumble and atk_r.total >= t_ally.evasion):
+                        dmg_v = max(1, roll_expression(cur_e.damage_expr, rng=r).total)
+                        ares = resolve_armor_hit(dmg_v, t_ally.effective_kz, t_ally.armor_durability, t_ally.max_armor_durability)
+                        t_ally.armor_durability = ares.new_durability
+                        t_ally.hp = max(0, t_ally.hp - ares.hp_damage)
+                        state.combat_log.append(
+                            f"🤖 <b>{html.escape(cur_e.name)}</b> (взломан!) бьёт {html.escape(t_ally.name)}: -{ares.hp_damage} HP!"
+                        )
+                    else:
+                        state.combat_log.append(
+                            f"🤖 <b>{html.escape(cur_e.name)}</b> (взломан!) промахивается по {html.escape(t_ally.name)}."
+                        )
+                else:
+                    state.combat_log.append(f"🤖 <b>{html.escape(cur_e.name)}</b> сбоит от перехвата (пропуск хода).")
+                bleed_updates = _advance_turn_and_check_victory(state)
+                self._save_state(conn, state)
+                conn.execute("COMMIT")
+                _apply_bleed_updates(char_store, bleed_updates)
+                text, kb = render_encounter_message(state, char_store)
+                return True, f"🤖 {enemy.name} перехвачен!", text, kb
+            finally:
+                conn.close()
+
+        # 0a. Jammed enemy spends 1 turn unjamming / clearing critical glitch
+        if enemy.jammed:
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute("SELECT * FROM encounters WHERE encounter_id = ?", (encounter_id,)).fetchone()
+                if row is None:
+                    conn.execute("ROLLBACK")
+                    return False, "Бой не найден.", None, None
+                state = self._row_to_state(row)
+                cur_e = state.enemies[e_idx]
+                cur_e.jammed = False
+                cur_e.suppressed = False
+                cur_e.optic_jammed = False
+                state.combat_log.append(
+                    f"🔧 <b>{html.escape(cur_e.name)}</b> тратит ход на устранение клина/сбоя систем."
+                )
+                bleed_updates = _advance_turn_and_check_victory(state)
+                self._save_state(conn, state)
+                conn.execute("COMMIT")
+                _apply_bleed_updates(char_store, bleed_updates)
+                text, kb = render_encounter_message(state, char_store)
+                return True, f"🔧 {enemy.name} устраняет клин!", text, kb
+            finally:
+                conn.close()
+
+        # 0b. EW Operator hacking AI (merc_ew)
+        if enemy.ram > 0 and ("рэб" in low_ename or "рэб" in low_trait):
+            cyborg_or_mech = [p for p in alive_players if (p.in_mech and p.mech_hp > 0) or p.implant_count >= 2]
+            use_sc = enemy.ram >= 2 and bool(cyborg_or_mech)
+            htgt = r.choice(cyborg_or_mech) if use_sc else r.choice(alive_players)
+            new_ew_pos = enemy.position
+            if use_sc and get_combat_distance(new_ew_pos, htgt.position) > 3:
+                if new_ew_pos > 0:
+                    new_ew_pos -= 1
+                else:
+                    use_sc = False
+            in_live_m = htgt.in_mech and htgt.mech_hp > 0
+            sl_base = (14 + htgt.mech_hack_sl) if in_live_m else (13 - htgt.implant_count)
+            hroll = roll_expression("1d20+3", rng=r)
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute("SELECT * FROM encounters WHERE encounter_id = ?", (encounter_id,)).fetchone()
+                if row is None:
+                    conn.execute("ROLLBACK")
+                    return False, "Бой не найден.", None, None
+                state = self._row_to_state(row)
+                cur_e = state.enemies[e_idx]
+                cur_e.position = new_ew_pos
+                cur_e.ram = max(0, cur_e.ram - (2 if use_sc else 1))
+                cur_e.suppressed = False
+                cur_e.optic_jammed = False
+                hp_idx = next((i for i, pp in enumerate(state.participants) if pp.user_id == htgt.user_id), -1)
+                if hroll.is_d20_fumble or (not hroll.is_d20_crit and hroll.total < sl_base):
+                    state.combat_log.append(
+                        f"📡 <b>{html.escape(cur_e.name)}</b> взламывает {html.escape(htgt.name)}: провал ({hroll.total}&lt;СЛ {sl_base})."
+                    )
+                elif hp_idx >= 0:
+                    tp = state.participants[hp_idx]
+                    if use_sc:
+                        is_m = tp.in_mech and tp.mech_hp > 0
+                        hdmg = roll_expression("2d4" if is_m else "1d4+1", rng=r).total
+                        if is_m and tp.mech_anti_emp > 0:
+                            hdmg = max(1, hdmg // 2)
+                        if is_m:
+                            tp.mech_hp = max(0, tp.mech_hp - hdmg)
+                            if tp.mech_hp <= 0:
+                                tp.in_mech = False
+                                tp.suppressed = True
+                                char_store.set_mech_hp_pb(tp.user_id, tp.char_id, 0, 0)
+                            else:
+                                char_store.set_mech_hp_pb(tp.user_id, tp.char_id, tp.mech_hp, tp.mech_pb)
+                        else:
+                            tp.hp = max(0, tp.hp - hdmg)
+                            char_store.update_field(tp.user_id, tp.char_id, "hp", tp.hp)
+                        state.combat_log.append(
+                            f"📡 <b>{html.escape(cur_e.name)}</b> [Замыкание] → <b>{html.escape(tp.name)}</b> ({hroll.total}≥СЛ {sl_base}): -{hdmg} HP сквозь КЗ!"
+                        )
+                    else:
+                        tp.suppressed = True
+                        tp.in_cover = False
+                        state.combat_log.append(
+                            f"📡 <b>{html.escape(cur_e.name)}</b> [Сбой оптики] → <b>{html.escape(tp.name)}</b> ({hroll.total}≥СЛ {sl_base}): Подавление и срыв укрытия!"
+                        )
+                bleed_updates = _advance_turn_and_check_victory(state)
+                self._save_state(conn, state)
+                conn.execute("COMMIT")
+                _apply_bleed_updates(char_store, bleed_updates)
+                text, kb = render_encounter_message(state, char_store)
+                return True, f"📡 Ход {enemy.name} выполнен!", text, kb
+            finally:
+                conn.close()
 
         # 1. Automated Medic trait: heal most injured alive ally (+4 HP) once per combat
         if not enemy.trait_used and ("медик" in low_ename or "лечит союзника" in low_trait):
@@ -12539,16 +15283,19 @@ class EncounterStore:
                 finally:
                     conn.close()
 
-        # 2. Automated Sapper trait: once per combat throws 2d6 frag grenade at up to 2 alive players
+        # 2. Automated Sapper trait: throws Frag (2d6) or EMP if party has Mech or Cyborg (>=2 implants)
         if not enemy.trait_used and ("сапёр" in low_ename or "гранат" in low_trait):
             g_targets = alive_players[:2]
+            use_emp_sapper = any((gp.in_mech and gp.mech_hp > 0) or gp.implant_count >= 2 for gp in alive_players)
             g_results: dict[int, tuple[Character | None, str]] = {}
-            for gp in g_targets:
-                gdmg = max(1, roll_expression("2d6", rng=rng).total)
-                _, amsg, uchar = char_store.apply_incoming_damage_with_armor(
-                    gp.user_id, gp.char_id, gdmg, hit_zone="body", damage_source="explosion", rng=r
-                )
-                g_results[gp.user_id] = (uchar, amsg)
+            emp_notes: dict[int, str] = {}
+            if not use_emp_sapper:
+                for gp in g_targets:
+                    gdmg = max(1, roll_expression("2d6", rng=rng).total)
+                    _, amsg, uchar = char_store.apply_incoming_damage_with_armor(
+                        gp.user_id, gp.char_id, gdmg, hit_zone="body", damage_source="explosion", rng=r
+                    )
+                    g_results[gp.user_id] = (uchar, amsg)
             conn = self._connect()
             try:
                 conn.execute("BEGIN IMMEDIATE")
@@ -12560,10 +15307,43 @@ class EncounterStore:
                     return False, "Бой не найден.", None, None
                 state = self._row_to_state(row)
                 state.enemies[e_idx].suppressed = False
+                state.enemies[e_idx].optic_jammed = False
                 state.enemies[e_idx].trait_used = True
                 g_notes: list[str] = []
                 for pi, pp in enumerate(state.participants):
-                    if pp.user_id in g_results:
+                    if use_emp_sapper and pp.user_id in {gp.user_id for gp in g_targets}:
+                        if pp.in_mech and pp.mech_hp > 0:
+                            edmg = roll_expression("3d4", rng=r).total
+                            if pp.mech_anti_emp > 0:
+                                edmg = max(1, edmg // 2)
+                            pp.mech_hp = max(0, pp.mech_hp - edmg)
+                            pp.suppressed = True
+                            if pp.mech_hp <= 0:
+                                pp.in_mech = False
+                                char_store.set_mech_hp_pb(pp.user_id, pp.char_id, 0, 0)
+                                g_notes.append(f"{html.escape(pp.name)}: ⚡-{edmg} меху (РАЗРУШЕН!)")
+                            else:
+                                char_store.set_mech_hp_pb(pp.user_id, pp.char_id, pp.mech_hp, pp.mech_pb)
+                                g_notes.append(f"{html.escape(pp.name)}: ⚡-{edmg} меху")
+                        elif pp.implant_count >= 2:
+                            edmg = roll_expression("1d6", rng=r).total
+                            burn = r.randint(1, 2) if pp.ram > 0 else 0
+                            pp.ram = max(0, pp.ram - burn)
+                            pp.hp = max(0, pp.hp - edmg)
+                            pp.suppressed = True
+                            char_store.update_field(pp.user_id, pp.char_id, "hp", pp.hp)
+                            burn_s = f", -{burn} RAM" if burn else ""
+                            g_notes.append(f"{html.escape(pp.name)}: ⚡-{edmg} HP сквозь КЗ{burn_s}")
+                        else:
+                            edmg = max(1, roll_expression("2d4", rng=r).total // 2)
+                            _, amsg, uchar = char_store.apply_incoming_damage_with_armor(
+                                pp.user_id, pp.char_id, edmg, hit_zone="body", damage_source="explosion", rng=r
+                            )
+                            if uchar is not None:
+                                pp.hp = uchar.hp
+                                char_store.update_field(pp.user_id, pp.char_id, "hp", pp.hp)
+                            g_notes.append(f"{html.escape(pp.name)}: ⚡-{edmg} (шок)")
+                    elif pp.user_id in g_results:
                         uchar, amsg = g_results[pp.user_id]
                         if uchar is not None:
                             lost = max(0, pp.hp - uchar.hp)
@@ -12577,11 +15357,21 @@ class EncounterStore:
                                 jammed_weapons=pp.jammed_weapons,
                                 position=pp.position,
                                 moved_this_turn=pp.moved_this_turn,
+                                knocked_down=pp.knocked_down,
+                                in_mech=pp.in_mech,
+                                ram=pp.ram,
+                                deck_reloaded=pp.deck_reloaded,
+                                first_atk_used_round=pp.first_atk_used_round,
+                                mech_hp_override=pp.mech_hp if pp.in_mech else None,
+                                mech_pb_override=pp.mech_pb if pp.in_mech else None,
+                                drone_hp_override=pp.drone_hp,
+                                drone_charges_override=pp.drone_charges,
                             )
                             res_lbl = "рикошет" if "Рикошет" in amsg else f"-{lost}HP"
                             g_notes.append(f"{html.escape(pp.name)}: {res_lbl}")
+                g_kind = "ЭМИ-гранату" if use_emp_sapper else "гранату"
                 state.combat_log.append(
-                    f"💣 <b>{html.escape(enemy.name)}</b> бросил гранату: " + "; ".join(g_notes)
+                    f"💣 <b>{html.escape(enemy.name)}</b> бросил {g_kind}: " + "; ".join(g_notes)
                 )
                 bleed_updates = _advance_turn_and_check_victory(state)
                 self._save_state(conn, state)
@@ -12596,8 +15386,9 @@ class EncounterStore:
                 conn.close()
 
         # Enemy frontline AI positioning & weighted target selection (vanguard tanks more fire)
+        enemy_src = "melee" if _is_melee_enemy_text(low_ename, low_trait) else "ranged"
         new_enemy_pos = enemy.position
-        if any(kw in low_ename for kw in ("разведчик", "дробовик", "мех")):
+        if enemy_src == "melee" or any(kw in low_ename for kw in ("разведчик", "дробовик", "мех")):
             if new_enemy_pos > 0:
                 new_enemy_pos -= 1
         elif "снайпер" in low_ename:
@@ -12605,8 +15396,55 @@ class EncounterStore:
                 new_enemy_pos += 1
         enemy.position = new_enemy_pos
 
-        p_weights = [3 if p.position == 0 else (2 if p.position == 1 else 1) for p in alive_players]
-        target_p = r.choices(alive_players, weights=p_weights, k=1)[0]
+        if enemy_src == "melee":
+            has_p_vanguard = any(p.position == 0 for p in alive_players)
+            melee_pool = [
+                p
+                for p in alive_players
+                if get_combat_distance(enemy.position, p.position) <= 1
+                and (not has_p_vanguard or p.position == 0)
+            ]
+            if not melee_pool:
+                conn = self._connect()
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                    row = conn.execute(
+                        "SELECT * FROM encounters WHERE encounter_id = ?", (encounter_id,)
+                    ).fetchone()
+                    if row is None:
+                        conn.execute("ROLLBACK")
+                        return False, "Бой не найден.", None, None
+                    state = self._row_to_state(row)
+                    state.enemies[e_idx].suppressed = False
+                    state.enemies[e_idx].position = enemy.position
+                    state.combat_log.append(
+                        f"🏃 <b>{html.escape(enemy.name)}</b> сближается в Авангард (цель вне дистанции ближнего боя)."
+                    )
+                    bleed_updates = _advance_turn_and_check_victory(state)
+                    self._save_state(conn, state)
+                    conn.execute("COMMIT")
+                    _apply_bleed_updates(char_store, bleed_updates)
+                    text, kb = render_encounter_message(state, char_store)
+                    return True, f"🏃 {enemy.name} сближается!", text, kb
+                finally:
+                    conn.close()
+            p_pool = melee_pool
+        else:
+            p_pool = alive_players
+
+        # Target weights: 5 for Mech in Vanguard, 3 for Vanguard, 2 for Center, 1 for Rear, 1 for Drone
+        target_candidates: list[tuple[str, EncounterParticipant]] = []
+        target_weights: list[int] = []
+        for p in p_pool:
+            w = 5 if (p.in_mech and p.mech_hp > 0 and p.mech_class in ("suit", "light_mech") and p.position == 0) else (3 if p.position == 0 else (2 if p.position == 1 else 1))
+            target_candidates.append(("player", p))
+            target_weights.append(w)
+        if enemy_src != "melee":
+            for p in alive_players:
+                if p.drone_hp > 0:
+                    target_candidates.append(("drone", p))
+                    target_weights.append(1)
+        tgt_kind, target_p = r.choices(target_candidates, weights=target_weights, k=1)[0]
         e_dist = get_combat_distance(enemy.position, target_p.position)
         e_dist_mod = _get_enemy_distance_mod(enemy, e_dist)
         has_commander = any(
@@ -12616,7 +15454,45 @@ class EncounterStore:
         atk_mod = enemy.total_attack_mod + e_dist_mod + (1 if has_commander else 0) - (2 if enemy.suppressed else 0)
         atk_expr = f"1d20+{atk_mod}" if atk_mod > 0 else (f"1d20{atk_mod}" if atk_mod < 0 else "1d20")
         atk_res = roll_expression(atk_expr, rng=rng)
-        hit = atk_res.is_d20_crit or (not atk_res.is_d20_fumble and atk_res.total >= target_p.evasion)
+
+        if tgt_kind == "drone":
+            drone_eva = 13
+            hit_d = atk_res.is_d20_crit or (not atk_res.is_d20_fumble and atk_res.total >= drone_eva)
+            dmg_d = max(1, roll_expression(enemy.damage_expr, rng=r).total) if hit_d else 0
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute("SELECT * FROM encounters WHERE encounter_id = ?", (encounter_id,)).fetchone()
+                if row is None:
+                    conn.execute("ROLLBACK")
+                    return False, "Бой не найден.", None, None
+                state = self._row_to_state(row)
+                state.enemies[e_idx].suppressed = False
+                state.enemies[e_idx].optic_jammed = False
+                state.enemies[e_idx].position = enemy.position
+                dp = _find_participant(state, target_p.user_id)
+                if dp is not None and hit_d:
+                    dp.drone_hp = max(0, dp.drone_hp - dmg_d)
+                    ds = f"💥 {atk_res.total}≥{drone_eva}: -{dmg_d} HP дрону ({dp.drone_hp}/{dp.drone_max_hp})" + (" 💀 СБИТ!" if dp.drone_hp <= 0 else "")
+                else:
+                    ds = f"💨 {atk_res.total}&lt;{drone_eva}: промах по дрону!"
+                state.combat_log.append(f"👾 <b>{html.escape(enemy.name)}</b> → 🛸 <b>{html.escape(target_p.drone_name)}</b>: {ds}")
+                bleed_updates = _advance_turn_and_check_victory(state)
+                self._save_state(conn, state)
+                conn.execute("COMMIT")
+                _apply_bleed_updates(char_store, bleed_updates)
+                text, kb = render_encounter_message(state, char_store)
+                return True, f"👾 {enemy.name} атакует дрона!", text, kb
+            finally:
+                conn.close()
+
+        has_vanguard_mech = any(
+            ap.is_alive and ap.in_mech and ap.mech_hp > 0 and ap.mech_class in ("suit", "light_mech") and ap.position == 0 and ap.user_id != target_p.user_id
+            for ap in alive_players
+        )
+        behind_mech_bonus = 1 if (has_vanguard_mech and target_p.position > 0) else 0
+        eff_target_eva = target_p.evasion + behind_mech_bonus
+        hit = atk_res.is_d20_crit or (not atk_res.is_d20_fumble and atk_res.total >= eff_target_eva)
         applies_suppression = (
             not atk_res.is_d20_fumble
             and ("пулемёт" in low_ename or "турель" in low_ename or "подавл" in low_trait)
@@ -12625,16 +15501,39 @@ class EncounterStore:
         updated_char = None
         hit_summary = ""
         knockdown_cover = False
+        mech_ejected = False
+        new_mech_hp = target_p.mech_hp
+        new_mech_pb = target_p.mech_pb
         target_inj = get_injury_debuffs(target_p.injuries)
-        enemy_src = (
-            "melee"
-            if any(
-                kw in low_ename or kw in low_trait
-                for kw in ("клинок", "когт", "дубин", "кулак", "рукопаш", "меч", "топор", "ближн")
-            )
-            else "ranged"
-        )
-        if hit:
+
+        if hit and target_p.in_mech and target_p.mech_hp > 0:
+            dmg_val = max(1, roll_expression(enemy.damage_expr, rng=rng).total)
+            if atk_res.is_d20_crit:
+                dmg_val += 2
+            ares_m = resolve_armor_hit(dmg_val, target_p.mech_kz, target_p.mech_pb, target_p.mech_max_pb)
+            new_mech_pb = ares_m.new_durability
+            if ares_m.ricochet:
+                hit_summary = f"🛡 {atk_res.total}≥{eff_target_eva} [Мех]: рикошет (0 HP, урон {dmg_val}, ПБ {new_mech_pb})!"
+                char_store.set_mech_hp_pb(target_p.user_id, target_p.char_id, new_mech_hp, new_mech_pb)
+            else:
+                raw_m_dmg = ares_m.hp_damage
+                if raw_m_dmg >= target_p.mech_hp:
+                    excess = raw_m_dmg - target_p.mech_hp
+                    new_mech_hp = 0
+                    new_mech_pb = 0
+                    mech_ejected = True
+                    pilot_spill = min(4, excess // 2)
+                    applies_suppression = True
+                    char_store.set_mech_hp_pb(target_p.user_id, target_p.char_id, 0, 0)
+                    if pilot_spill > 0:
+                        new_p_hp = max(0, target_p.hp - pilot_spill)
+                        updated_char = char_store.update_field(target_p.user_id, target_p.char_id, "hp", new_p_hp)
+                    hit_summary = f"💥 {atk_res.total}≥{eff_target_eva} [Мех]: -{target_p.mech_hp} HP — 🤖 МЕХ РАЗРУШЕН! Катапульта (-{pilot_spill} HP пилоту)!"
+                else:
+                    new_mech_hp = target_p.mech_hp - raw_m_dmg
+                    char_store.set_mech_hp_pb(target_p.user_id, target_p.char_id, new_mech_hp, new_mech_pb)
+                    hit_summary = f"💥 {atk_res.total}≥{eff_target_eva} [Мех]: -{raw_m_dmg} HP меху ({new_mech_hp}/{target_p.mech_max_hp}, ПБ {new_mech_pb})!"
+        elif hit:
             dmg_val = max(1, roll_expression(enemy.damage_expr, rng=rng).total)
             if atk_res.is_d20_crit:
                 dmg_val += 2
@@ -12650,21 +15549,25 @@ class EncounterStore:
                 rng=r,
             )
             zone_note = " 🪖 (в голову)" if hit_zone == "head" else ""
+            lost_hp = 0
             if "Рикошет" in armor_msg:
-                hit_summary = f"🛡 {atk_res.total}≥{target_p.evasion}{zone_note}: рикошет (0 HP, урон {dmg_val})!"
+                hit_summary = f"🛡 {atk_res.total}≥{eff_target_eva}{zone_note}: рикошет (0 HP, урон {dmg_val})!"
             else:
                 lost_hp = max(0, target_p.hp - (updated_char.hp if updated_char is not None else target_p.hp))
-                hit_summary = f"💥 {atk_res.total}≥{target_p.evasion}{zone_note}: -{lost_hp} HP (бросок {dmg_val})!"
+                hit_summary = f"💥 {atk_res.total}≥{eff_target_eva}{zone_note}: -{lost_hp} HP (бросок {dmg_val})!"
             if hit_zone == "head" and target_inj.auto_suppress_head_hit:
                 applies_suppression = True
-            if target_p.in_cover and target_inj.knockdown_on_big_miss and (atk_res.is_d20_crit or atk_res.total - target_p.evasion >= 5):
-                knockdown_cover = True
-                hit_summary += " 🦶 Сбит с ног!"
+            if target_inj.knockdown_on_big_miss and lost_hp >= 5 and updated_char is not None:
+                str_mod = updated_char.stats.get("Сила", 0) + target_inj.str_save_pen
+                kd_roll = roll_expression(f"1d20{str_mod:+d}" if str_mod != 0 else "1d20", rng=r)
+                if kd_roll.is_d20_fumble or (not kd_roll.is_d20_crit and kd_roll.total < 12):
+                    knockdown_cover = True
+                    hit_summary += f" 🦶 Сбит с ног (Сил {kd_roll.total}&lt;12)!"
             if "\n• 🩻" in armor_msg:
                 inj_line = armor_msg.split("\n• ", 1)[1]
                 hit_summary += f"\n    {inj_line}"
         else:
-            hit_summary = f"💨 {atk_res.total}&lt;{target_p.evasion}: промах!"
+            hit_summary = f"💨 {atk_res.total}&lt;{eff_target_eva}: промах!"
         if applies_suppression:
             hit_summary += " ⚠️ Подавление!"
 
@@ -12679,11 +15582,14 @@ class EncounterStore:
                 return False, "Бой не найден.", None, None
             state = self._row_to_state(row)
             state.enemies[e_idx].suppressed = False
+            state.enemies[e_idx].optic_jammed = False
             state.enemies[e_idx].position = enemy.position
             for pi, pp in enumerate(state.participants):
                 if pp.user_id == target_p.user_id:
                     new_sup = pp.suppressed or applies_suppression
                     new_cov = False if knockdown_cover else pp.in_cover
+                    new_kd = pp.knocked_down or knockdown_cover
+                    new_in_mech = False if mech_ejected else pp.in_mech
                     if updated_char is not None:
                         state.participants[pi] = _participant_from_char(
                             pp.user_id,
@@ -12695,10 +15601,25 @@ class EncounterStore:
                             jammed_weapons=pp.jammed_weapons,
                             position=pp.position,
                             moved_this_turn=pp.moved_this_turn,
+                            knocked_down=new_kd,
+                            in_mech=new_in_mech,
+                            ram=pp.ram,
+                            deck_reloaded=pp.deck_reloaded,
+                            first_atk_used_round=pp.first_atk_used_round,
+                            mech_hp_override=new_mech_hp if new_in_mech else 0,
+                            mech_pb_override=new_mech_pb if new_in_mech else 0,
+                            drone_hp_override=pp.drone_hp,
+                            drone_charges_override=pp.drone_charges,
                         )
                         hit_summary += f" (HP {updated_char.hp}/{updated_char.max_hp})"
-                    elif applies_suppression:
-                        pp.suppressed = True
+                    else:
+                        pp.suppressed = new_sup
+                        pp.knocked_down = new_kd
+                        pp.in_mech = new_in_mech
+                        pp.mech_hp = new_mech_hp
+                        pp.mech_pb = new_mech_pb
+                        if knockdown_cover:
+                            pp.in_cover = False
                     break
             state.combat_log.append(
                 f"👾 <b>{html.escape(enemy.name)}</b> → <b>{html.escape(target_p.name)}</b>: {hit_summary}"
@@ -12738,6 +15659,11 @@ class EncounterStore:
                 conn.execute("ROLLBACK")
                 return False, "⏳ Сейчас не ваш ход!", None, None
             state.view_mode = "main"
+            if tok.startswith("p:"):
+                sp = _find_participant(state, int(tok[2:]))
+                if sp is not None:
+                    sp.suppressed = False
+                    _trigger_companion_drone(state, sp, char_store, _ENC_RNG)
             state.combat_log.append("⏭ Ход передан далее.")
             bleed_updates = _advance_turn_and_check_victory(state)
             self._save_state(conn, state)
@@ -12928,7 +15854,7 @@ class EncounterStore:
         count = min(8, base_count + max(0, (state.party_size - 1) // 2))
 
         if state.resolved_faction == "mixed":
-            pool: list[tuple[str, Rarity, str, int, tuple[str, ...]]] = []
+            pool: list[tuple[str, Rarity, str, int, tuple[str, ...], dict[str, object]]] = []
             for fk in ("mercs", "drones", "mechs"):
                 pool.extend(_ENEMY_TROPHY_POOLS[fk])
         else:
@@ -12940,7 +15866,7 @@ class EncounterStore:
             Rarity.EPIC: max(4, 14 + loot_mod * 6),
             Rarity.LEGENDARY: max(1, 4 + max(0, loot_mod) * 3),
         }
-        weighted_items: list[tuple[str, Rarity, str, int, tuple[str, ...]]] = []
+        weighted_items: list[tuple[str, Rarity, str, int, tuple[str, ...], dict[str, object]]] = []
         for _ in range(count):
             available_tiers = list({it[1] for it in pool})
             w_list = [tier_weights.get(t, 10) for t in available_tiers]
@@ -12953,13 +15879,14 @@ class EncounterStore:
         )
         item_dicts = [
             {
+                **it_extra,
                 "name": it_name,
                 "rarity": it_rarity.value,
                 "condition": it_cond,
                 "price": it_price,
                 "tags": list(it_tags),
             }
-            for it_name, it_rarity, it_cond, it_price, it_tags in weighted_items
+            for it_name, it_rarity, it_cond, it_price, it_tags, it_extra in weighted_items
         ]
         drop_id = drop_store.create_drop(header_html, item_dicts)
 
@@ -13119,8 +16046,29 @@ def handle_encounter_callback(
         return EncounterCallbackOutcome(ok, alert, edit_text=text, edit_kb=kb)
 
     if action == "join" and len(parts) == 2:
-        ok, alert, text, kb = enc_store.toggle_participant(parts[1], user_id, active_cstore)
+        ok, alert, text, kb = enc_store.toggle_participant(parts[1], user_id, active_cstore, in_mech=False)
         return EncounterCallbackOutcome(ok, alert, edit_text=text, edit_kb=kb)
+
+    if action == "joinmech" and len(parts) == 2:
+        ok, alert, text, kb = enc_store.toggle_participant(parts[1], user_id, active_cstore, in_mech=True)
+        return EncounterCallbackOutcome(ok, alert, edit_text=text, edit_kb=kb)
+
+    if action == "hackmenu" and len(parts) == 2:
+        st_cur = enc_store.get_encounter(parts[1])
+        if st_cur is None:
+            return EncounterCallbackOutcome(False, "Бой не найден.")
+        if _current_turn_token(st_cur) != f"p:{user_id}":
+            return EncounterCallbackOutcome(False, "⏳ Сейчас не ваш ход!")
+        ok, alert, text, kb = enc_store.set_view_mode(parts[1], "hack", char_store=active_cstore)
+        return EncounterCallbackOutcome(ok, alert, edit_text=text, edit_kb=kb)
+
+    if action == "hack" and len(parts) == 3:
+        ok, alert, text, kb = enc_store.hack_enemy(parts[1], user_id, parts[2], active_cstore)
+        return _turn_outcome(parts[1], ok, alert, text, kb)
+
+    if action == "deckrel" and len(parts) == 2:
+        ok, alert, text, kb = enc_store.reload_deck(parts[1], user_id, active_cstore)
+        return _turn_outcome(parts[1], ok, alert, text, kb)
 
     if action == "start" and len(parts) == 2:
         ok, alert, text, kb = enc_store.start_combat(parts[1], active_cstore)
@@ -13675,9 +16623,14 @@ def handle_message(
         else:
             try:
                 parsed = parse_loot_query(raw)
+                loot_bonus = 0
+                if user_id:
+                    active_char = char_store.get_active_character(user_id)
+                    if active_char is not None:
+                        loot_bonus = get_clothing_modifiers(active_char)["loot"]
                 res = roll_loot(
                     parsed.category_key,
-                    modifier=parsed.modifier,
+                    modifier=parsed.modifier + loot_bonus,
                     count_sides=parsed.count_sides,
                     count_bonus=parsed.count_bonus,
                     comment=parsed.comment,
@@ -13843,14 +16796,7 @@ def handle_callback_query(
                 updated_after_take = char_store.add_inventory_item(
                     user_id,
                     char.id,
-                    InventoryItem(
-                        name=str(claimed["name"]),
-                        qty=1,
-                        price=int(claimed.get("price", 0)),
-                        rarity=str(claimed.get("rarity", "")),
-                        condition=str(claimed.get("condition", "")),
-                        tags=tuple(str(t) for t in (claimed.get("tags") or ())),
-                    ),
+                    InventoryItem.from_dict({**claimed, "qty": 1}),
                 )
                 if updated_after_take is not None:
                     bp_lim = get_backpack_soft_limit(updated_after_take)

@@ -15,8 +15,12 @@ from characters import (
     BUCKET_META,
     CRAFT_CATEGORIES,
     CRAFT_RECIPES,
+    IMPLANT_ZONES,
+    IMPLANTS_CATALOG,
     INJURY_PARTS,
     INJURY_ZONES,
+    MECH_MODULES,
+    MECH_SLOTS,
     SHOP_CATALOG,
     SHOP_CATEGORIES,
     SHIP_HULL_LEVELS,
@@ -32,6 +36,7 @@ from characters import (
     CharacterStore,
     InventoryItem,
     apply_numeric_change,
+    calc_implant_surgeon_price,
     calc_injury_heal_price,
     calc_shop_buy_price,
     calc_shop_sell_price,
@@ -43,6 +48,12 @@ from characters import (
     format_inventory_html,
     format_material_tags,
     format_stat_check_html,
+    get_effective_charisma,
+    get_implant_key_from_item,
+    get_implant_slots_limit,
+    get_mech_effective_stats,
+    get_ship_medbay_level,
+    parse_mech_data,
     format_weapon_accuracy_display,
     get_charisma_shop_rates,
     get_craft_difficulty,
@@ -169,11 +180,15 @@ class CharacterFlow:
         ]
         rows = [stat_row_1, stat_row_2, inv_row, combat_row]
         extra_row: list[tuple[str, str]] = [
-            ("⚡ Восст. энергию", f"{CHAR_CB_PREFIX}restenergy:{char.id}")
+            ("⚡ Восст. энергию", f"{CHAR_CB_PREFIX}restenergy:{char.id}"),
+            ("🧬 Импланты", f"{CHAR_CB_PREFIX}implants:{char.id}:0"),
+            ("🤖 Мех", f"{CHAR_CB_PREFIX}mech:{char.id}"),
         ]
         if char.has_ship:
             extra_row.append(("🚀 Корабль", f"{CHAR_CB_PREFIX}ship:{char.id}"))
-        rows.append(extra_row)
+        rows.append(extra_row[:2])
+        if len(extra_row) > 2:
+            rows.append(extra_row[2:])
         rows.append(actions_row)
         return rows
 
@@ -323,7 +338,8 @@ class CharacterFlow:
                     f"🛡 Порог (КЗ): <b>{eff_kz}/{it.armor_kz}</b> • Прочность: <b>{it.durability}/{it.max_durability}</b>"
                 )
             else:
-                lines.append(f"🛡 Защита: <i>{html.escape(it.armor_def)}</i>")
+                lbl = "🧥 Свойства" if it.slot == "clothing" else "🛡 Защита"
+                lines.append(f"{lbl}: <i>{html.escape(it.armor_def)}</i>")
         if it.upgrades:
             up_labels = []
             for uk in it.upgrades:
@@ -389,7 +405,8 @@ class CharacterFlow:
                 slot_btns.append((lbl, f"{CHAR_CB_PREFIX}rigslot:{char.id}:{item_idx}:{s_i}"))
             rows.append(slot_btns)
         elif bucket == "equipment" and (it.slot in ("armor", "helmet", "clothing") or it.armor_kz > 0):
-            arm_row = [("🛡 Защита", f"{CHAR_CB_PREFIX}invedit:{char.id}:{b_code}:{item_idx}:armor_def")]
+            arm_lbl = "🧥 Свойства" if it.slot == "clothing" else "🛡 Защита"
+            arm_row = [(arm_lbl, f"{CHAR_CB_PREFIX}invedit:{char.id}:{b_code}:{item_idx}:armor_def")]
             if it.max_durability > 0 and it.durability < it.max_durability:
                 arm_row.append(("🔧 Починить (+ПБ)", f"{CHAR_CB_PREFIX}armorfix:{char.id}:{item_idx}"))
             rows.append(arm_row)
@@ -406,6 +423,8 @@ class CharacterFlow:
             ) and "ремнабор" not in it.name.lower()
             if is_med_item:
                 rows.append([("🩹 Применить", f"{CHAR_CB_PREFIX}usemed:{char.id}:{b_code}:{item_idx}")])
+            if get_implant_key_from_item(it) is not None:
+                rows.append([("🧬 Установить (🏥 Медблок)", f"{CHAR_CB_PREFIX}impuse:{char.id}:{b_code}:{item_idx}:inv")])
 
         if bucket == "stash":
             if it.slot in ("weapon", "mag", "armor", "helmet"):
@@ -703,6 +722,12 @@ class CharacterFlow:
             lines.append(f"🧰 Материалы в схроне: {mats_str}")
         else:
             lines.append("🧰 В схроне пока нет материалов с тегами (#металл, #ткань и т.д.).")
+        if cat == "implants":
+            med_lvl = get_ship_medbay_level(char)
+            if med_lvl >= 1:
+                lines.append(f"🏥 Медблок на корабле: <b>Ур. {med_lvl}</b> — скрафченные импланты можно установить")
+            else:
+                lines.append("🏥 Медблок на корабле: <b>отсутствует</b> (для установки нужен медотсек)")
         lines.append("")
 
         rows: list[list[tuple[str, str]]] = [
@@ -764,6 +789,8 @@ class CharacterFlow:
             q_row = [("🎒 В рюкзак: " + c_name[:14], f"{CHAR_CB_PREFIX}craftmove:{char.id}:{c_idx}:b")]
             if c_slot in ("weapon", "armor", "helmet", "clothing"):
                 q_row.append(("⚔️ Сразу надеть", f"{CHAR_CB_PREFIX}craftmove:{char.id}:{c_idx}:e"))
+            elif c_slot == "implant":
+                q_row.append(("🧬 Установить", f"{CHAR_CB_PREFIX}impuse:{char.id}:s:{c_idx}:craft"))
             rows.append(q_row)
 
         rows.append(
@@ -863,7 +890,7 @@ class CharacterFlow:
         has_armory = False
         mod_map = {m[0]: m for m in SHIP_MODULES}
         for s in slots[:unlocked]:
-            if isinstance(s, dict):
+            if isinstance(s, dict) and not s.get("broken"):
                 k = str(s.get("key"))
                 lvl = int(s.get("level", 1))
                 if k == "reactor":
@@ -902,8 +929,10 @@ class CharacterFlow:
                 mod = mod_map.get(k)
                 title = mod[2] if mod else k
                 desc = mod[3] if mod else ""
-                lines.append(f"  {idx + 1}. <b>{html.escape(title)} (Ур. {lvl}/3)</b> — <i>{html.escape(desc)}</i>")
-                slot_btns.append((f"⚙️ {idx + 1}. {title[:12]}", f"{CHAR_CB_PREFIX}shipslot:{char.id}:{idx}"))
+                broken_badge = " ⚠️ <b>[НЕ РАБОТАЕТ]</b>" if s.get("broken") else ""
+                lines.append(f"  {idx + 1}. <b>{html.escape(title)} (Ур. {lvl}/3)</b>{broken_badge} — <i>{html.escape(desc)}</i>")
+                btn_icon = "🔧" if s.get("broken") else "⚙️"
+                slot_btns.append((f"{btn_icon} {idx + 1}. {title[:12]}", f"{CHAR_CB_PREFIX}shipslot:{char.id}:{idx}"))
 
         rows: list[list[tuple[str, str]]] = []
         for i in range(0, len(slot_btns), 2):
@@ -948,6 +977,135 @@ class CharacterFlow:
             alert_text=alert_text,
         )
 
+    def build_implants_action(
+        self,
+        char: Character,
+        use_medbay: bool = False,
+        alert_text: str | None = None,
+        edit_current: bool = True,
+    ) -> BotAction:
+        con = char.stats.get("Телосложение", 0)
+        slot_lim = get_implant_slots_limit(con)
+        cha = get_effective_charisma(char)
+        cur_imp = list(char.implants)
+        med_lvl = 0
+        if char.has_ship:
+            ship = parse_ship_data(char.ship_data)
+            med_lvl = max(
+                (int(s.get("level", 1)) for s in ship["slots"] if isinstance(s, dict) and s.get("key") == "medbay"),  # type: ignore[union-attr]
+                default=0,
+            )
+        lines = [
+            f"🧬 <b>Импланты — {html.escape(char.name)}</b>",
+            f"Кибернагрузка: <b>{len(cur_imp)}/{slot_lim}</b> слотов (Тел {con:+d}) | 💰 {char.credits} кр.",
+            f"<i>Режим: {'🏥 Медблок Корвета (#медицина ×2 или 50% цены, СЛ 12)' if use_medbay else '🩺 Хирург в магазине (+10% за каждый имплант)'}</i>",
+            "",
+        ]
+        if cur_imp:
+            lines.append("<b>Установлено:</b>")
+            for k in cur_imp:
+                nm, zk, _, desc, _ = IMPLANTS_CATALOG[k]
+                lines.append(f"• {IMPLANT_ZONES[zk]}: <b>{html.escape(nm)}</b> — {html.escape(desc)}")
+        else:
+            lines.append("<i>Установленных имплантов нет.</i>")
+        lines.append("")
+        lines.append("<b>Каталог имплантов:</b>")
+
+        rows: list[list[tuple[str, str]]] = []
+        if med_lvl >= 2:
+            rows.append([
+                (
+                    f"{'✅ ' if not use_medbay else ''}🩺 Хирург",
+                    f"{CHAR_CB_PREFIX}implants:{char.id}:0",
+                ),
+                (
+                    f"{'✅ ' if use_medbay else ''}🏥 Медблок (50%/#мед×2)",
+                    f"{CHAR_CB_PREFIX}implants:{char.id}:1",
+                ),
+            ])
+        for k, (nm, zk, base_p, desc, _) in IMPLANTS_CATALOG.items():
+            full_p = calc_implant_surgeon_price(base_p, cha, len(cur_imp))
+            eff_p = max(1, round(full_p * 0.5)) if use_medbay else full_p
+            if k in cur_imp:
+                rows.append([(f"🗑 Удалить: {nm}", f"{CHAR_CB_PREFIX}imprem:{char.id}:{k}:{1 if use_medbay else 0}")])
+            else:
+                lines.append(f"• {IMPLANT_ZONES[zk]} — <b>{html.escape(nm)}</b> ({eff_p} кр.): {html.escape(desc)}")
+                rows.append([(f"➕ {nm} ({eff_p} кр.)", f"{CHAR_CB_PREFIX}impinst:{char.id}:{k}:{1 if use_medbay else 0}")])
+        for bucket_name, b_code, b_lbl in (("stash", "s", "Схрон"), ("backpack", "b", "Рюкзак")):
+            for idx, st_it in enumerate(char.get_bucket_items(bucket_name)):
+                imp_k = get_implant_key_from_item(st_it)
+                if imp_k is not None and imp_k not in cur_imp:
+                    rows.append([
+                        (
+                            f"🧬 Установить ({b_lbl}): {st_it.name[:16]}",
+                            f"{CHAR_CB_PREFIX}impuse:{char.id}:{b_code}:{idx}:imp",
+                        )
+                    ])
+        rows.append([("🪪 К персонажу", f"{CHAR_CB_PREFIX}view:{char.id}")])
+        return BotAction(text="\n".join(lines), keyboard_rows=rows, edit_current=edit_current, alert_text=alert_text)
+
+    def build_mech_action(
+        self,
+        char: Character,
+        alert_text: str | None = None,
+        edit_current: bool = True,
+    ) -> BotAction:
+        mech = parse_mech_data(char.mech_data)
+        eff = get_mech_effective_stats(char, mech)
+        lines = [f"🤖 <b>Ангар меха — {html.escape(char.name)}</b> (💰 {char.credits} кр.)", ""]
+        if eff is None:
+            lines.append("<i>Шасси не установлено. Установите Корпус, чтобы собрать экзоскелет или мех.</i>")
+        else:
+            cls_lbl = {"exo": "Экзоскелет", "suit": "Боевой костюм", "light_mech": "Лёгкий мех"}.get(
+                str(eff["mech_class"]), "Мех"
+            )
+            lines.extend([
+                f"Класс: <b>{cls_lbl}</b> «{html.escape(str(eff['name']))}»",
+                f"❤️ HP корпуса: <b>{eff['hp']}/{eff['max_hp']}</b> | 🛡 КЗ: <b>{eff['kz']}</b> (ПБ {eff['pb']}/{eff['max_pb']})",
+                f"💪 Сила в мехе: <b>{int(eff['str']):+d}</b> | ⚡ Реакция: <b>{int(eff['rea']):+d}</b>",
+            ])
+        lines.append("")
+        rows: list[list[tuple[str, str]]] = []
+        slot_btns: list[tuple[str, str]] = []
+        for sk, slbl in MECH_SLOTS:
+            mk = str(mech.get(sk) or "")
+            m_title = MECH_MODULES[mk][1] if mk in MECH_MODULES else "Пусто"
+            lines.append(f"• {slbl}: <b>{html.escape(m_title)}</b>")
+            slot_btns.append((slbl, f"{CHAR_CB_PREFIX}mechslot:{char.id}:{sk}"))
+        for i in range(0, len(slot_btns), 2):
+            rows.append(slot_btns[i : i + 2])
+        if eff is not None and (int(eff["hp"]) < int(eff["max_hp"]) or int(eff["pb"]) < int(eff["max_pb"])):
+            rep_row = [("🔧 Починить в поле (#мет×3, #тит×1, #эл×1)", f"{CHAR_CB_PREFIX}mechrepair:{char.id}:0")]
+            if char.has_ship:
+                rep_row.append(("🚀 Мастерская корвета (#мет×2, #эл×1)", f"{CHAR_CB_PREFIX}mechrepair:{char.id}:1"))
+            rows.append(rep_row)
+        rows.append([("🪪 К персонажу", f"{CHAR_CB_PREFIX}view:{char.id}")])
+        return BotAction(text="\n".join(lines), keyboard_rows=rows, edit_current=edit_current, alert_text=alert_text)
+
+    def build_mech_slot_action(
+        self,
+        char: Character,
+        slot_key: str,
+        alert_text: str | None = None,
+        edit_current: bool = True,
+    ) -> BotAction:
+        cha = get_effective_charisma(char)
+        mech = parse_mech_data(char.mech_data)
+        slbl = dict(MECH_SLOTS).get(slot_key, slot_key)
+        lines = [f"🤖 <b>Слот меха: {slbl}</b> (💰 {char.credits} кр.)", ""]
+        rows: list[list[tuple[str, str]]] = []
+        cur_k = str(mech.get(slot_key) or "")
+        for mk, (sk, title, _, base_p, _, desc) in MECH_MODULES.items():
+            if sk != slot_key:
+                continue
+            price = calc_shop_buy_price(base_p, cha)
+            mark = "✅ " if mk == cur_k else ""
+            lines.append(f"• {mark}<b>{html.escape(title)}</b> ({price} кр.) — {html.escape(desc)}")
+            if mk != cur_k:
+                rows.append([(f"Установить {title} ({price} кр.)", f"{CHAR_CB_PREFIX}mechmod:{char.id}:{mk}")])
+        rows.append([("⬅️ Назад к меху", f"{CHAR_CB_PREFIX}mech:{char.id}")])
+        return BotAction(text="\n".join(lines), keyboard_rows=rows, edit_current=edit_current, alert_text=alert_text)
+
     def build_ship_slot_action(
         self,
         char: Character,
@@ -973,6 +1131,8 @@ class CharacterFlow:
                 "",
             ]
             for m_key, _, title, desc, cred, reqs in SHIP_MODULES:
+                if m_key in ("bridge", "palimpsest"):
+                    continue
                 can = char.credits >= cred and all(avail.get(m, 0) >= n for m, n in reqs.items())
                 icon = "✅" if can else "🔒"
                 req_s = ", ".join(f"#{m} {avail.get(m, 0)}/{n}" for m, n in reqs.items())
@@ -989,7 +1149,16 @@ class CharacterFlow:
                 f"<i>{html.escape(desc)}</i>",
                 f"💰 Баланс: <b>{char.credits} кр.</b>",
             ]
-            if lvl < 3 and mod is not None:
+            if cur.get("broken"):
+                req_mats = dict(mod[5]) if mod is not None else {"транс_материя": 1}
+                can_fix = all(avail.get(m, 0) >= n for m, n in req_mats.items())
+                fix_icon = "✅" if can_fix else "🔒"
+                req_s = ", ".join(f"#{m} {avail.get(m, 0)}/{n}" for m, n in req_mats.items())
+                lines.append("")
+                lines.append("⚠️ <b>Состояние: Не работает</b>")
+                lines.append(f"🔧 <b>Починка:</b> {req_s}")
+                rows.append([(f"{fix_icon} Починить ({req_s})", f"{CHAR_CB_PREFIX}shipmodfix:{char.id}:{slot_idx}")])
+            elif lvl < 3 and mod is not None:
                 nxt = lvl + 1
                 cred_cost = mod[4] * nxt
                 mat_reqs = {m: v + (nxt - 1) for m, v in mod[5].items()}
@@ -997,7 +1166,8 @@ class CharacterFlow:
                 lines.append("")
                 lines.append(f"⬆️ <b>Улучшение до Ур. {nxt}:</b> {cred_cost} кр., {req_s}")
                 rows.append([(f"⬆️ Улучшить до Ур. {nxt}", f"{CHAR_CB_PREFIX}shipmodup:{char.id}:{slot_idx}")])
-            rows.append([("♻️ Разобрать / заменить отсек", f"{CHAR_CB_PREFIX}shipmoddel:{char.id}:{slot_idx}")])
+            if slot_idx != 0 and m_key != "bridge":
+                rows.append([("♻️ Разобрать / заменить отсек", f"{CHAR_CB_PREFIX}shipmoddel:{char.id}:{slot_idx}")])
 
         rows.append([("⬅️ Назад к кораблю", f"{CHAR_CB_PREFIX}ship:{char.id}")])
         return BotAction(
@@ -1242,6 +1412,7 @@ class CharacterFlow:
                     ammo=max(0, max_ammo),
                     max_ammo=max(0, max_ammo),
                     burst_cost=3,
+                    auto_cost=8 if "пулем" in w_name.lower() else 6,
                 ),
                 bucket="equipment",
             )
@@ -1868,10 +2039,11 @@ class CharacterFlow:
                 return BotAction(
                     text=(
                         "🧥 <b>Добавление одежды / разгрузки</b>\n"
-                        "Формат: <code>Название | описание | цена | слотов</code>\n"
+                        "Формат: <code>Название | описание или бонус | цена | слотов</code>\n"
+                        "Бонусы вроде <code>+1 к инициативе</code>, <code>+1 к поиску лута</code>, <code>+1 к уклонению</code>, <code>+1 к атаке</code> учитываются автоматически.\n"
                         "Примеры:\n"
                         "• <code>Разгрузка | 3 подсумка | 120 | 3</code>\n"
-                        "• <code>Плащ сталкера | С карманами | 45</code>"
+                        "• <code>Наушники | +1 к инициативе | 100</code>"
                     ),
                     keyboard_rows=[
                         [("🦺 Быстро: Разгрузка (3 слота)", f"{CHAR_CB_PREFIX}invaddslot:{char_id}:rig")],
@@ -2394,6 +2566,82 @@ class CharacterFlow:
                 return BotAction(text=f"⚠️ {msg}", alert_text=msg)
             return self.build_upgrade_item_action(updated, item_idx, alert_text=msg)
 
+        if action == "implants" and len(parts) >= 2:
+            char_id = int(parts[1])
+            use_med = len(parts) >= 3 and parts[2] == "1"
+            char = self.store.get_character(user_id, char_id)
+            if char is None:
+                return BotAction(text="⚠️ Персонаж не найден.", alert_text="Не найден")
+            return self.build_implants_action(char, use_medbay=use_med)
+
+        if action == "impinst" and len(parts) >= 4:
+            char_id = int(parts[1])
+            imp_key = parts[2]
+            use_med = parts[3] == "1"
+            ok, msg, updated = self.store.install_implant(user_id, char_id, imp_key, use_medbay=use_med)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_implants_action(updated, use_medbay=use_med, alert_text=msg)
+
+        if action == "imprem" and len(parts) >= 4:
+            char_id = int(parts[1])
+            imp_key = parts[2]
+            use_med = parts[3] == "1"
+            ok, msg, updated = self.store.remove_implant(user_id, char_id, imp_key)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_implants_action(updated, use_medbay=use_med, alert_text=msg)
+
+        if action == "impuse" and len(parts) >= 5:
+            char_id = int(parts[1])
+            b_code = parts[2]
+            bucket = _CODE_TO_BUCKET.get(b_code, "stash")
+            item_idx = int(parts[3])
+            origin = parts[4]
+            ok, msg, updated = self.store.install_crafted_implant(user_id, char_id, bucket, item_idx)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            if origin == "craft":
+                return self.build_craft_action(updated, cat="implants", page=0, edit_current=True, alert_text=msg)
+            if origin == "imp":
+                return self.build_implants_action(
+                    updated, use_medbay=get_ship_medbay_level(updated) >= 2, alert_text=msg
+                )
+            act = self.build_inventory_action(updated, bucket=bucket, page=0, edit_current=True)
+            act.alert_text = msg
+            return act
+
+        if action == "mech" and len(parts) >= 2:
+            char_id = int(parts[1])
+            char = self.store.get_character(user_id, char_id)
+            if char is None:
+                return BotAction(text="⚠️ Персонаж не найден.", alert_text="Не найден")
+            return self.build_mech_action(char)
+
+        if action == "mechslot" and len(parts) >= 3:
+            char_id = int(parts[1])
+            sk = parts[2]
+            char = self.store.get_character(user_id, char_id)
+            if char is None:
+                return BotAction(text="⚠️ Персонаж не найден.", alert_text="Не найден")
+            return self.build_mech_slot_action(char, sk)
+
+        if action == "mechmod" and len(parts) >= 3:
+            char_id = int(parts[1])
+            mk = parts[2]
+            ok, msg, updated = self.store.install_mech_module(user_id, char_id, mk)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_mech_action(updated, alert_text=msg)
+
+        if action == "mechrepair" and len(parts) >= 3:
+            char_id = int(parts[1])
+            use_ws = parts[2] == "1"
+            ok, msg, updated = self.store.repair_mech(user_id, char_id, use_workshop=use_ws)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_mech_action(updated, alert_text=msg)
+
         if action == "ship" and len(parts) >= 2:
             char_id = int(parts[1])
             char = self.store.get_character(user_id, char_id)
@@ -2426,6 +2674,16 @@ class CharacterFlow:
             ok, msg, updated = self.store.upgrade_ship_module(user_id, char_id, slot_idx)
             if updated is None:
                 return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            return self.build_ship_slot_action(updated, slot_idx, alert_text=msg)
+
+        if action == "shipmodfix" and len(parts) >= 3:
+            char_id = int(parts[1])
+            slot_idx = int(parts[2])
+            ok, msg, updated = self.store.repair_ship_module(user_id, char_id, slot_idx)
+            if updated is None:
+                return BotAction(text=f"⚠️ {msg}", alert_text=msg)
+            if ok:
+                return self.build_ship_action(updated, alert_text=msg)
             return self.build_ship_slot_action(updated, slot_idx, alert_text=msg)
 
         if action == "shipmoddel" and len(parts) >= 3:

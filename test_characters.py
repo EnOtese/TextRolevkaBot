@@ -714,7 +714,7 @@ def test_shop_buy_and_sell(tmp_path):
 def test_caliber_matching_and_helmet_zone(tmp_path):
     from characters import CharacterStore, InventoryItem, boost_headshot_damage_expr
 
-    assert boost_headshot_damage_expr("1d8+1") == "1d8+4"
+    assert boost_headshot_damage_expr("1d8+1") == "1d8+2"
     store = CharacterStore(tmp_path / "cal_test.db")
     c = store.create_character(user_id=95, name="Снайпер", credits=1000)
 
@@ -1109,6 +1109,7 @@ def test_round2_fixes_stats_and_partial_move(tmp_path) -> None:
 
 
 def test_corvette_ship_flag_ascii_and_modules(tmp_path) -> None:
+    import json
     from char_wizard import CharacterFlow
 
     store = CharacterStore(db_path=tmp_path / "ship.db")
@@ -1130,7 +1131,25 @@ def test_corvette_ship_flag_ascii_and_modules(tmp_path) -> None:
 
     ship_ui = flow.handle_callback(88, f"chr:ship:{c.id}")
     assert "<pre>" in ship_ui.text and "/|\\" in ship_ui.text
-    assert "1:Пус" in ship_ui.text and "4:🔒" in ship_ui.text
+    assert "1:Мос" in ship_ui.text and "2:Пус" in ship_ui.text and "4:🔒" in ship_ui.text
+
+    # Slot 0 (head compartment) always holds bridge and cannot be removed or replaced
+    ok_rm0, _, _ = store.remove_ship_module(88, c.id, 0)
+    assert not ok_rm0
+    ok_b0, _, _ = store.build_ship_module(88, c.id, 0, "medbay")
+    assert not ok_b0
+    ok_b1_bridge, _, _ = store.build_ship_module(88, c.id, 1, "bridge")
+    assert not ok_b1_bridge
+
+    slot0_ui = flow.handle_callback(88, f"chr:shipslot:{c.id}:0")
+    slot0_btns = [b[0] for row in slot0_ui.keyboard_rows for b in row]
+    assert not any("Разобрать" in b for b in slot0_btns)
+
+    slot1_ui = flow.handle_callback(88, f"chr:shipslot:{c.id}:1")
+    slot1_btns = [b[0] for row in slot1_ui.keyboard_rows for b in row]
+    assert any("Ангар" in b for b in slot1_btns)
+    assert not any("Капитанский мостик" in b for b in slot1_btns)
+    assert not any("Палимпсест" in b for b in slot1_btns)
 
     # Add stash materials for building & hull upgrades
     for mat_name, tag in (
@@ -1144,8 +1163,10 @@ def test_corvette_ship_flag_ascii_and_modules(tmp_path) -> None:
     ):
         store.add_inventory_item(88, c.id, InventoryItem(name=mat_name, qty=15, tags=(tag,)), bucket="stash")
 
-    # 3. Build Medbay in slot 0 and heal in medbay
-    ok_med, _, _ = store.build_ship_module(88, c.id, 0, "medbay")
+    # 3. Build Hangar in slot 1 and Medbay in slot 2, then heal in medbay
+    ok_hangar, _, c_han = store.build_ship_module(88, c.id, 1, "hangar")
+    assert ok_hangar and c_han is not None and c_han.ship_data["slots"][1]["key"] == "hangar"
+    ok_med, _, _ = store.build_ship_module(88, c.id, 2, "medbay")
     assert ok_med
     store.update_field(88, c.id, "hp", 4)
     ok_h, _, c_h = store.heal_in_ship_medbay(88, c.id)
@@ -1168,6 +1189,32 @@ def test_corvette_ship_flag_ascii_and_modules(tmp_path) -> None:
     # Rename ship
     c_ren = store.rename_ship(88, c.id, "Сокол-7")
     assert c_ren is not None and c_ren.ship_data["name"] == "Сокол-7"
+
+    # 5. Broken Palimpsest module: cannot upgrade while broken, repairs with 1 #транс_материя
+    ship_pal = dict(c_ren.ship_data)
+    pal_slots = list(ship_pal["slots"])
+    pal_slots[3] = {"key": "palimpsest", "level": 1, "broken": True}
+    ship_pal["slots"] = pal_slots
+    store.update_field(88, c.id, "ship_json", json.dumps(ship_pal, ensure_ascii=False))
+
+    pal_ship_ui = flow.handle_callback(88, f"chr:ship:{c.id}")
+    assert "Палимпсест" in pal_ship_ui.text and "НЕ РАБОТАЕТ" in pal_ship_ui.text
+
+    ok_up_broken, _, _ = store.upgrade_ship_module(88, c.id, 3)
+    assert not ok_up_broken
+    ok_fix_no_mat, msg_no_mat, _ = store.repair_ship_module(88, c.id, 3)
+    assert not ok_fix_no_mat and "транс_материя" in msg_no_mat
+
+    store.add_inventory_item(
+        88,
+        c.id,
+        InventoryItem(name="Единица транс-материи", qty=1, price=5000, tags=("транс_материя",)),
+        bucket="stash",
+    )
+    fix_ui = flow.handle_callback(88, f"chr:shipmodfix:{c.id}:3")
+    assert "Палимпсест" in fix_ui.text and "НЕ РАБОТАЕТ" not in fix_ui.text
+    c_fixed = store.get_character(88, c.id)
+    assert c_fixed is not None and not c_fixed.ship_data["slots"][3].get("broken")
 
 
 def test_charisma_shop_pricing_and_intelligence_craft_dc(tmp_path) -> None:
@@ -1434,7 +1481,7 @@ def test_body_part_and_organ_injuries_balance_and_healing(tmp_path) -> None:
     assert c_inj is not None
     assert get_effective_charisma(c_inj) == 0  # +1 CHA - 1 (jaw)
     assert get_effective_intellect(c_inj) == 0  # +1 INT - 1 (forehead)
-    assert get_effective_max_energy(c_inj) == 7  # 10 - 1 (jaw) - 2 (lungs)
+    assert get_effective_max_energy(c_inj) == 6  # (10 - 1 CON) - 1 (jaw) - 2 (lungs)
     # Evasion: 10 + 2(REA) - 1(lungs) - 1(lower_back heavy armor, since КЗ=5 >= 4) = 10
     assert get_effective_evasion(c_inj) == 10
 
@@ -1477,7 +1524,7 @@ def test_body_part_and_organ_injuries_balance_and_healing(tmp_path) -> None:
         77,
         c.id,
         "ship_json",
-        json.dumps({"name": "Корвет", "hull_level": 2, "slots": [{"key": "medbay", "level": 2}, None, None, None, None]}),
+        json.dumps({"name": "Корвет", "hull_level": 2, "slots": [{"key": "bridge", "level": 1}, {"key": "medbay", "level": 2}, None, None, None]}),
     )
     ok_bay, msg_bay, c_bay = store.heal_in_ship_medbay(77, c.id)
     assert ok_bay and c_bay is not None
@@ -1510,8 +1557,203 @@ def test_shop_rigs_variations(tmp_path) -> None:
     ok_high, _, c = store.buy_shop_item(88, c.id, "gear", "rig_6")
     assert ok_high and c is not None
 
-    assert len(c.equipment_items) == 2
-    assert c.equipment_items[0].rig_slots == 1
-    assert c.equipment_items[0].rig_items == (None,)
-    assert c.equipment_items[1].rig_slots == 6
-    assert c.equipment_items[1].rig_items == (None, None, None, None, None, None)
+    assert len(c.equipment_items) == 1
+    assert c.equipment_items[0].rig_slots == 6
+    assert c.equipment_items[0].rig_items == (None, None, None, None, None, None)
+    assert len(c.inventory_items) == 1
+    assert c.inventory_items[0].rig_slots == 1
+    assert c.inventory_items[0].rig_items == (None,)
+
+
+def test_zone_protection_requires_kz_and_no_craft_arbitrage():
+    from characters import (
+        CRAFT_RECIPES,
+        SHOP_CATALOG,
+        _armor_protects_injury_part,
+        calc_shop_buy_price,
+        calc_shop_sell_price,
+        get_item_material_units,
+    )
+
+    # Unarmored pouch/gloves must NOT protect arms from injuries; armored gloves with КЗ > 0 DO
+    unarmored = (InventoryItem(name="Тактические перчатки и подсумок", slot="clothing", rig_slots=1),)
+    assert not _armor_protects_injury_part(unarmored, "hand")
+    armored = (InventoryItem(name="Тактические перчатки", slot="armor", armor_kz=2, durability=6, max_durability=6),)
+    assert _armor_protects_injury_part(armored, "hand")
+
+    # Bullets cannot be salvaged into metal bars, and no craft recipe yields shop buy->craft->sell arbitrage
+    bullet = InventoryItem(name="Патроны 5.56", qty=30, price=2, slot="bullets", ammo_type="5.56", tags=("сталь",))
+    assert get_item_material_units(bullet) == {}
+
+    mat_sources: dict[str, float] = {}
+    for _, entries in SHOP_CATALOG.items():
+        for _, _, it in entries:
+            buy = calc_shop_buy_price(it.price * max(1, it.qty), 4)
+            for m, u in get_item_material_units(it).items():
+                cpu = buy / (u * max(1, it.qty))
+                if m not in mat_sources or cpu < mat_sources[m]:
+                    mat_sources[m] = cpu
+
+    for _, recipes in CRAFT_RECIPES.items():
+        for rkey, _, reqs, out in recipes:
+            if all(m in mat_sources for m in reqs):
+                min_cost = sum(mat_sources[m] * need for m, need in reqs.items())
+                sell_p = calc_shop_sell_price(out.price, 4) * max(1, out.qty)
+                assert sell_p <= min_cost, f"Arbitrage detected in {rkey}: {sell_p} > {min_cost}"
+
+
+def test_v2_2_implants_mechs_energy_and_upgrade_limits(tmp_path) -> None:
+    from characters import (
+        InventoryItem,
+        calc_base_max_energy,
+        calc_injury_heal_price,
+        get_effective_intellect,
+        get_implant_slots_limit,
+        get_mech_effective_stats,
+    )
+
+    db_file = tmp_path / "v22_chars.db"
+    store = CharacterStore(db_file)
+    c = store.create_character(
+        user_id=901,
+        name="Киборг",
+        stats={"Сила": 0, "Реакция": -2, "Интеллект": 2, "Харизма": 1, "Телосложение": 2},
+        credits=5000,
+    )
+    # base_max_energy = 10 + 2 = 12
+    assert c.max_energy == calc_base_max_energy(2) == 12
+    # CON 2 -> 3 implant slots
+    assert get_implant_slots_limit(2) == 3
+
+    # Install neuro_coproc and kevlar_mesh
+    ok1, _, c1 = store.install_implant(901, c.id, "neuro_coproc")
+    assert ok1 and c1 is not None and get_effective_intellect(c1) == 3
+    ok2, _, c2 = store.install_implant(901, c.id, "kevlar_mesh")
+    assert ok2 and c2 is not None and c2.max_hp == c.max_hp + 2
+    # Surgeon price gets +10% per implant
+    assert calc_injury_heal_price(1, 1, 2) > calc_injury_heal_price(1, 1, 0)
+
+    # Kevlar mesh gives +1 body KZ (does NOT protect head), capped at 7
+    store.add_inventory_item(
+        901,
+        c.id,
+        InventoryItem(name="Кираса", slot="armor", armor_def="КЗ 7", armor_kz=7, durability=10, max_durability=10),
+        bucket="equipment",
+    )
+    ok_hit, msg_hit, _ = store.apply_incoming_damage_with_armor(901, c.id, 7, hit_zone="body", check_injuries=False)
+    assert ok_hit and "пробитие" in msg_hit.lower() and "кз 7" in msg_hit.lower()  # 7 >= 7 -> penetrates (capped at 7)
+
+    # Upgrade limit: max 2 upgrades per item & КЗ <= 7
+    store.add_inventory_item(
+        901,
+        c.id,
+        InventoryItem(name="Жилет", slot="armor", armor_def="КЗ 5", armor_kz=5, durability=10, max_durability=10),
+        bucket="stash",
+    )
+    for _ in range(10):
+        store.add_inventory_item(
+            901,
+            c.id,
+            InventoryItem(name="Сырьё", qty=1, slot="misc", tags=("титан", "металл", "ткань", "резина", "крепёж")),
+            bucket="stash",
+        )
+    ok_u1, _, _ = store.upgrade_stash_item(901, c.id, 0, "up_plates", roll_d20=15)
+    ok_u2, _, _ = store.upgrade_stash_item(901, c.id, 0, "up_lining", roll_d20=15)
+    assert ok_u1 and ok_u2
+
+    # Mech: reaction = min(mod_rea, pilot_rea + 2) -> pilot -2 + 2 = 0 even with act_agi (+4)
+    ok_m1, _, _ = store.install_mech_module(901, c.id, "ch_mech")
+    ok_m2, _, c_m = store.install_mech_module(901, c.id, "act_agi")
+    assert ok_m1 and ok_m2 and c_m is not None
+    eff_m = get_mech_effective_stats(c_m)
+    assert eff_m is not None and eff_m["rea"] == 0 and eff_m["hp"] == 36 and eff_m["kz"] == 7
+
+
+def test_craft_and_install_implants_with_medbay(tmp_path) -> None:
+    import json
+
+    from char_wizard import CharacterFlow
+    from characters import CRAFT_RECIPES, IMPLANTS_CATALOG, get_implant_key_from_item
+
+    store = CharacterStore(tmp_path / "imp_craft.db")
+    c = store.create_character(
+        902,
+        name="Крафтер",
+        stats={"Сила": 0, "Реакция": 0, "Интеллект": 2, "Харизма": 0, "Телосложение": 2},
+    )
+
+    # All catalog implants should be craftable in the implants category
+    implant_recipes = CRAFT_RECIPES.get("implants", ())
+    crafted_keys = {get_implant_key_from_item(r[3]) for r in implant_recipes}
+    assert crafted_keys == set(IMPLANTS_CATALOG.keys())
+
+    # Add crafting materials for kevlar_mesh & cyber_optics into stash
+    store.add_inventory_item(
+        902,
+        c.id,
+        InventoryItem(
+            name="Компоненты",
+            qty=10,
+            slot="misc",
+            tags=("ткань", "титан", "медицина", "оптика", "электроника"),
+        ),
+        bucket="stash",
+    )
+
+    # 1. Craft kevlar_mesh into stash
+    ok_craft, _, c_after_craft = store.craft_from_stash(
+        902, c.id, "implants", "craft_imp_kevlar_mesh", roll_d20=15
+    )
+    assert ok_craft and c_after_craft is not None
+    imp_idx = next(
+        i for i, it in enumerate(c_after_craft.stash_items) if it.slot == "implant"
+    )
+
+    # 2. Cannot install crafted implant without ship / medbay
+    ok_no_ship, msg_no_ship, _ = store.install_crafted_implant(902, c.id, "stash", imp_idx)
+    assert not ok_no_ship and "медблок" in msg_no_ship.lower()
+
+    # Grant ship without medbay -> still blocked
+    store.update_field(902, c.id, "has_ship", 1)
+    store.update_field(
+        902,
+        c.id,
+        "ship_json",
+        json.dumps({"name": "Корвет", "hull_level": 1, "slots": [{"key": "bridge", "level": 1}, None, None]}),
+    )
+    ok_no_med, msg_no_med, _ = store.install_crafted_implant(902, c.id, "stash", imp_idx)
+    assert not ok_no_med and "медблок" in msg_no_med.lower()
+
+    # 3. Install Medbay Lv.1 -> crafted implant installs successfully, consumes item, applies +2 max HP
+    store.update_field(
+        902,
+        c.id,
+        "ship_json",
+        json.dumps(
+            {
+                "name": "Корвет",
+                "hull_level": 1,
+                "slots": [{"key": "bridge", "level": 1}, {"key": "medbay", "level": 1}, None],
+            }
+        ),
+    )
+    ok_inst, _, c_inst = store.install_crafted_implant(902, c.id, "stash", imp_idx)
+    assert ok_inst and c_inst is not None
+    assert "kevlar_mesh" in c_inst.implants
+    assert c_inst.max_hp == c.max_hp + 2
+    assert all(get_implant_key_from_item(it) != "kevlar_mesh" for it in c_inst.stash_items)
+
+    # 4. UI flow: craft category renders implants and impuse callback installs from stash
+    flow = CharacterFlow(store)
+    craft_act = flow.build_craft_action(c_inst, cat="implants", page=0)
+    assert "Медблок на корабле" in craft_act.text
+    assert any("Импланты" in lbl for row in craft_act.keyboard_rows for lbl, _ in row)
+    ok_c2, _, c_c2 = store.craft_from_stash(902, c.id, "implants", "craft_imp_cyber_optics", roll_d20=15)
+    assert ok_c2 and c_c2 is not None
+    opt_idx = next(
+        i for i, it in enumerate(c_c2.stash_items) if get_implant_key_from_item(it) == "cyber_optics"
+    )
+    cb_act = flow.handle_callback(902, f"chr:impuse:{c.id}:s:{opt_idx}:craft")
+    assert cb_act.alert_text and "установлен" in cb_act.alert_text.lower()
+    final_c = store.get_character(902, c.id)
+    assert final_c is not None and "cyber_optics" in final_c.implants

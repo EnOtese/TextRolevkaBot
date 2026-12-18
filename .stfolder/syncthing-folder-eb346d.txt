@@ -1,0 +1,5 @@
+# This directory is a Syncthing folder marker.
+# Do not delete.
+
+folderID: y4zxc-tivva
+created: 2026-12-18T23:55:11+04:00

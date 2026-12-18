@@ -46,6 +46,7 @@ from characters import (
     format_character_html,
     format_inventory_html,
     get_backpack_soft_limit,
+    get_clothing_modifiers,
     get_injury_debuffs,
     render_loot_drop_message,
 )
@@ -271,9 +272,14 @@ async def cmd_loot(message: Message, command: CommandObject) -> None:
 
     try:
         parsed = parse_loot_query(raw)
+        loot_bonus = 0
+        if message.from_user is not None:
+            active_char = char_store.get_active_character(message.from_user.id)
+            if active_char is not None:
+                loot_bonus = get_clothing_modifiers(active_char)["loot"]
         result = roll_loot(
             parsed.category_key,
-            modifier=parsed.modifier,
+            modifier=parsed.modifier + loot_bonus,
             count_sides=parsed.count_sides,
             count_bonus=parsed.count_bonus,
             comment=parsed.comment,
@@ -324,14 +330,7 @@ async def cb_take_loot(callback: CallbackQuery) -> None:
         updated_after_take = char_store.add_inventory_item(
             callback.from_user.id,
             char.id,
-            InventoryItem(
-                name=str(claimed["name"]),
-                qty=1,
-                price=int(claimed.get("price", 0)),
-                rarity=str(claimed.get("rarity", "")),
-                condition=str(claimed.get("condition", "")),
-                tags=tuple(str(t) for t in (claimed.get("tags") or ())),
-            ),
+            InventoryItem.from_dict({**claimed, "qty": 1}),
         )
         if updated_after_take is not None:
             bp_lim = get_backpack_soft_limit(updated_after_take)

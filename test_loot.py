@@ -201,3 +201,19 @@ def test_trans_matter_static_chance_and_highest_price():
     econ_text, _ = render_catalog_view(None)
     assert "🟣" in econ_text
     assert "0.01%" in econ_text
+
+
+def test_loot_items_preserve_combat_fields():
+    from characters import InventoryItem
+    from loot import LootRollResult, loot_items_to_dicts, resolve_category
+
+    cat = resolve_category("наёмник")
+    assert cat is not None
+    pistol = next(it for it in cat.items if "пистолет" in it.name.lower())
+    vest = next(it for it in cat.items if "бронежилет" in it.name.lower())
+    res = LootRollResult(category=cat, count_roll=2, modifier=0, items=(pistol, vest))
+    dicts = loot_items_to_dicts(res)
+    inv_pistol = InventoryItem.from_dict({**dicts[0], "qty": 1})
+    inv_vest = InventoryItem.from_dict({**dicts[1], "qty": 1})
+    assert inv_pistol.slot == "weapon" and inv_pistol.damage_expr == "1d6+1" and inv_pistol.ammo == 6
+    assert inv_vest.slot == "armor" and inv_vest.armor_kz == 4 and inv_vest.durability == 9

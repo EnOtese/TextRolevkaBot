@@ -384,6 +384,7 @@ class LootItem:
     condition: str
     price: int
     tags: tuple[str, ...]
+    item_data: tuple[tuple[str, object], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -418,6 +419,24 @@ class LootRollResult:
 
 def _i(name: str, rarity: Rarity, condition: str, price: int, *tags: str) -> LootItem:
     return LootItem(name=name, rarity=rarity, condition=condition, price=price, tags=tags)
+
+
+def _eq(
+    name: str,
+    rarity: Rarity,
+    condition: str,
+    price: int,
+    tags: tuple[str, ...],
+    **item_fields: object,
+) -> LootItem:
+    return LootItem(
+        name=name,
+        rarity=rarity,
+        condition=condition,
+        price=price,
+        tags=tags,
+        item_data=tuple(item_fields.items()),
+    )
 
 
 CATEGORIES: tuple[LootCategory, ...] = (
@@ -470,11 +489,29 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Пустой подсумок", Rarity.JUNK, "Б/у", 6, "ткань"),
             _i("Просроченный армейский сухпаёк", Rarity.JUNK, "Хлам", 2, "тара"),
             _i("Целый армейский сухпаёк (ИРП)", Rarity.COMMON, "Целое", 40, "еда", "вода", "огонь"),
-            _i("Тактический жгут-турникет", Rarity.COMMON, "Целое", 35, "медицина", "резина"),
+            _eq(
+                "Тактический жгут-турникет",
+                Rarity.COMMON,
+                "Целое",
+                35,
+                ("медицина", "резина"),
+                slot="medkit",
+                note="+2 HP | Стаб. тяжёлую травму",
+            ),
             _i("Моток паракорда (10 м)", Rarity.COMMON, "Целое", 20, "верёвка", "крепёж"),
             _i("Флакон оружейного масла", Rarity.COMMON, "Целое", 25, "химия", "смазка"),
             _i("Сигнальная дымовая шашка", Rarity.COMMON, "Целое", 30, "пиротехника", "химия"),
-            _i("Магазин с патронами (неполный)", Rarity.COMMON, "Целое", 45, "боеприпас", "порох", "латунь"),
+            _eq(
+                "Магазин с патронами (неполный)",
+                Rarity.COMMON,
+                "Целое",
+                45,
+                ("боеприпас", "порох", "латунь"),
+                slot="mag",
+                ammo=12,
+                max_ammo=30,
+                ammo_type="5.56",
+            ),
             _i("Кевларовая бронепластина (класс III)", Rarity.RARE, "Целое", 165, "кевлар", "броня"),
             _i("Коллиматорный прицел", Rarity.RARE, "Целое", 150, "оптика", "электроника"),
             _i("Глушитель (потёртый)", Rarity.RARE, "Б/у", 135, "металл", "оружейный_узел"),
@@ -538,12 +575,29 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Бутылка энергетика в подстаканнике", Rarity.COMMON, "Целое", 18, "еда", "вода"),
             _i("Светоотражающий жилет", Rarity.COMMON, "Целое", 16, "ткань", "снаряжение"),
             _i("Знак аварийной остановки + трос", Rarity.COMMON, "Целое", 26, "пластик", "трос"),
-            _i("Автомобильная аптечка (базовая)", Rarity.COMMON, "Целое", 35, "медицина"),
+            _eq(
+                "Автомобильная аптечка (базовая)",
+                Rarity.COMMON,
+                "Целое",
+                35,
+                ("медицина",),
+                slot="medkit",
+                note="+4 HP | Стаб. тяжёлую травму",
+            ),
             _i("Светодиодный фонарь в прикуриватель", Rarity.COMMON, "Целое", 22, "оптика", "проводка"),
             _i("Набор предохранителей и изолента", Rarity.COMMON, "Целое", 18, "электроника", "крепёж"),
             _i("Портативный пуско-зарядник (PowerBank для авто)", Rarity.RARE, "Целое", 130, "аккумулятор", "электроника"),
             _i("GPS-навигатор с картами региона", Rarity.RARE, "Б/у", 115, "электроника", "связь"),
-            _i("Сапёрная лопатка из багажника", Rarity.RARE, "Целое", 80, "инструмент", "металл"),
+            _eq(
+                "Сапёрная лопатка из багажника",
+                Rarity.RARE,
+                "Целое",
+                80,
+                ("инструмент", "металл"),
+                slot="weapon",
+                attack_expr="0",
+                damage_expr="1d6+1",
+            ),
             _i("Золотая цепочка в щели сиденья", Rarity.EPIC, "Целое", 390, "золото", "драгоценность"),
             _i("Битый модуль бортового ИИ-автопилота", Rarity.EPIC, "Сломан — под разбор", 470, "микрочип", "память", "золото"),
             _i("Сгоревший голографический проектор приборной панели", Rarity.LEGENDARY, "Не рабочий — под разбор", 1150, "микрооптика", "кристалл", "редкий_сплав"),
@@ -585,18 +639,79 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Простреленная фляга", Rarity.JUNK, "Хлам", 4, "алюминий"),
             _i("Пустой блистер обезболивающего", Rarity.JUNK, "Хлам", 1, "пластик"),
             _i("Затрёпанный журнал «для взрослых»", Rarity.JUNK, "Хлам", 6, "бумага", "шутка"),
-            _i("Разгрузочный жилет (поношенный)", Rarity.COMMON, "Б/у", 38, "ткань", "снаряжение"),
+            _eq(
+                "Разгрузочный жилет (поношенный)",
+                Rarity.COMMON,
+                "Б/у",
+                38,
+                ("ткань", "снаряжение"),
+                slot="clothing",
+                armor_def="2 подсумка",
+                rig_slots=2,
+                rig_items=(None, None),
+            ),
             _i("Упаковка протеиновых батончиков (3 шт.)", Rarity.COMMON, "Целое", 24, "еда"),
             _i("Самогон «Первач»", Rarity.COMMON, "Целое", 25, "еда", "спирт"),
             _i("Перцовка «Сталкер»", Rarity.COMMON, "Целое", 50, "еда", "спирт", "медицина"),
             _i("Пачка презервативов «на удачу»", Rarity.COMMON, "Целое", 15, "резина", "шутка"),
-            _i("Индивидуальный перевязочный пакет", Rarity.COMMON, "Целое", 30, "медицина"),
+            _eq(
+                "Индивидуальный перевязочный пакет",
+                Rarity.COMMON,
+                "Целое",
+                30,
+                ("медицина",),
+                slot="medkit",
+                note="+4 HP | Стаб. тяжёлую травму",
+            ),
             _i("Горсть патронов разного калибра", Rarity.COMMON, "Целое", 36, "боеприпас", "порох"),
             _i("Фонарик налобный + батарейки", Rarity.COMMON, "Целое", 28, "оптика", "аккумулятор"),
-            _i("Складной боевой нож", Rarity.COMMON, "Б/у", 42, "оружие", "металл"),
-            _i("Исправный пистолет / ПП с полупустым магазином", Rarity.RARE, "Б/у", 180, "оружие", "оружейный_узел"),
-            _i("Бронежилет скрытого ношения", Rarity.RARE, "Б/у", 170, "кевлар", "броня"),
-            _i("Стимулятор-инъектор (рабочий)", Rarity.RARE, "Целое", 130, "медицина", "стимулятор"),
+            _eq(
+                "Складной боевой нож",
+                Rarity.COMMON,
+                "Б/у",
+                42,
+                ("оружие", "металл"),
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d4+1",
+            ),
+            _eq(
+                "Исправный пистолет / ПП с полупустым магазином",
+                Rarity.RARE,
+                "Б/у",
+                180,
+                ("оружие", "оружейный_узел"),
+                slot="weapon",
+                attack_expr="+1",
+                damage_expr="1d6+1",
+                ammo=6,
+                max_ammo=12,
+                ammo_type="9x19",
+                allow_single=True,
+                allow_burst=False,
+                allow_auto=False,
+            ),
+            _eq(
+                "Бронежилет скрытого ношения",
+                Rarity.RARE,
+                "Б/у",
+                170,
+                ("кевлар", "броня"),
+                slot="armor",
+                armor_def="КЗ 4",
+                armor_kz=4,
+                durability=9,
+                max_durability=12,
+            ),
+            _eq(
+                "Стимулятор-инъектор (рабочий)",
+                Rarity.RARE,
+                "Целое",
+                130,
+                ("медицина", "стимулятор"),
+                slot="stim",
+                note="+4 HP, +2 к след. атаке и стаб. шока",
+            ),
             _i("Таблетки «Искра»", Rarity.RARE, "Целое", 90, "еда", "химия", "стимулятор"),
             _i("Защищённый ПДА / планшет (заблокирован)", Rarity.RARE, "Б/у", 115, "электроника", "память"),
             _i("Треснувший кибернетический глаз (вырванный имплант)", Rarity.EPIC, "Сломан — под разбор", 550, "оптика", "нейрочип", "титан"),
@@ -654,13 +769,69 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Флакон антисептика / медспирта", Rarity.COMMON, "Целое", 26, "медицина", "химия", "топливо"),
             _i("Упаковка сильного обезболивающего", Rarity.COMMON, "Целое", 35, "медицина", "химия"),
             _i("Медицинский пластырь и скальпель", Rarity.COMMON, "Целое", 28, "медицина", "инструмент"),
-            _i("Шина / Фиксатор", Rarity.COMMON, "Целое", 50, "медицина", "ткань", "пластик"),
-            _i("Офтальмо-гель / Нейро-спрей", Rarity.RARE, "Целое", 75, "медицина", "химия"),
-            _i("Пневмопластырь", Rarity.RARE, "Целое", 85, "медицина", "химия", "ткань"),
-            _i("Полевой хирургический набор", Rarity.RARE, "Целое", 145, "медицина", "инструмент", "сталь"),
-            _i("Автоинъектор адреналина", Rarity.RARE, "Целое", 130, "медицина", "стимулятор"),
-            _i("Гемостатическая губка (остановка кровотечения)", Rarity.RARE, "Целое", 110, "медицина"),
-            _i("Портативный пульсоксиметр", Rarity.RARE, "Целое", 95, "медицина", "электроника"),
+            _eq(
+                "Шина / Фиксатор",
+                Rarity.COMMON,
+                "Целое",
+                50,
+                ("медицина", "ткань", "пластик"),
+                slot="medkit",
+                note="+2 HP | Лечение травм рук и ног",
+            ),
+            _eq(
+                "Офтальмо-гель / Нейро-спрей",
+                Rarity.RARE,
+                "Целое",
+                75,
+                ("медицина", "химия"),
+                slot="medkit",
+                note="+2 HP | Лечение травм головы и глаз",
+            ),
+            _eq(
+                "Пневмопластырь",
+                Rarity.RARE,
+                "Целое",
+                85,
+                ("медицина", "химия", "ткань"),
+                slot="medkit",
+                note="+3 HP | Лечение травм торса и лёгких",
+            ),
+            _eq(
+                "Полевой хирургический набор",
+                Rarity.RARE,
+                "Целое",
+                145,
+                ("медицина", "инструмент", "сталь"),
+                slot="medkit",
+                note="+4 HP | Лечит тяжёлые травмы",
+            ),
+            _eq(
+                "Автоинъектор адреналина",
+                Rarity.RARE,
+                "Целое",
+                130,
+                ("медицина", "стимулятор"),
+                slot="stim",
+                note="+4 HP, +2 к след. атаке и стаб. шока",
+            ),
+            _eq(
+                "Гемостатическая губка (остановка кровотечения)",
+                Rarity.RARE,
+                "Целое",
+                110,
+                ("медицина",),
+                slot="medkit",
+                note="+4 HP | Стаб. тяжёлую травму",
+            ),
+            _eq(
+                "Портативный пульсоксиметр",
+                Rarity.RARE,
+                "Целое",
+                95,
+                ("медицина", "электроника"),
+                slot="medkit",
+                note="+3 HP | Лечение травм торса и лёгких",
+            ),
             _i("Разряженный биогель-картридж будущего", Rarity.EPIC, "Сломан — под разбор", 410, "биополимер", "микрочип"),
             _i("Сломанный ручной диагностический сканер", Rarity.EPIC, "Сломан — под разбор", 480, "сенсор", "оптика", "аккумулятор"),
             _i("Деактивированный стазис-контейнер для органов", Rarity.LEGENDARY, "Не рабочий — под разбор", 1550, "криоузел", "энергоядро", "титан"),
@@ -741,7 +912,18 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Флакон дистиллированной воды", Rarity.COMMON, "Целое", 18, "химия", "тара"),
             _i("Банка с химическим реактивом (селитра/кислота)", Rarity.COMMON, "Целое", 38, "химия", "порох"),
             _i("Лабораторный штатив и зажимы", Rarity.COMMON, "Целое", 26, "металл", "крепёж"),
-            _i("Костюм химзащиты (целый)", Rarity.RARE, "Целое", 160, "защита", "ткань", "резина"),
+            _eq(
+                "Костюм химзащиты (целый)",
+                Rarity.RARE,
+                "Целое",
+                160,
+                ("защита", "ткань", "резина"),
+                slot="armor",
+                armor_def="КЗ 2",
+                armor_kz=2,
+                durability=8,
+                max_durability=8,
+            ),
             _i("Портативный дозиметр / газоанализатор", Rarity.RARE, "Б/у", 140, "электроника", "сенсор"),
             _i("Микроскоп с прецизионными линзами", Rarity.RARE, "Целое", 130, "оптика", "механика"),
             _i("Образец искусственного монокристалла", Rarity.EPIC, "Целое", 490, "кристалл", "оптика", "лазер"),
@@ -767,7 +949,18 @@ CATEGORIES: tuple[LootCategory, ...] = (
             _i("Новый угольный фильтр для противогаза", Rarity.COMMON, "Целое", 42, "фильтр", "защита"),
             _i("Ручной динамо-фонарь", Rarity.COMMON, "Целое", 34, "оптика", "генератор"),
             _i("Моток колючей проволоки", Rarity.COMMON, "Целое", 30, "металл", "укрепление"),
-            _i("Противогаз в сумке", Rarity.RARE, "Целое", 135, "защита", "резина"),
+            _eq(
+                "Противогаз в сумке",
+                Rarity.RARE,
+                "Целое",
+                135,
+                ("защита", "резина"),
+                slot="helmet",
+                armor_def="КЗ 1",
+                armor_kz=1,
+                durability=6,
+                max_durability=6,
+            ),
             _i("Портативная солнечная панель (складная)", Rarity.RARE, "Б/у", 165, "энергия", "электроника"),
             _i("Настойка «Бодряк»", Rarity.RARE, "Целое", 95, "еда", "спирт", "медицина"),
             _i("Сейфовая шкатулка с ювелирными украшениями", Rarity.EPIC, "Целое", 520, "золото", "драгоценность"),
@@ -1030,7 +1223,8 @@ def loot_items_to_dicts(result: LootRollResult) -> list[dict[str, object]]:
     out: list[dict[str, object]] = []
     for item in result.items:
         r_icon, r_name = RARITY_META[item.rarity]
-        out.append(
+        d: dict[str, object] = dict(item.item_data)
+        d.update(
             {
                 "name": item.name,
                 "price": item.price,
@@ -1041,6 +1235,7 @@ def loot_items_to_dicts(result: LootRollResult) -> list[dict[str, object]]:
                 "tags": list(item.tags),
             }
         )
+        out.append(d)
     return out
 
 
@@ -1261,7 +1456,7 @@ CATALOG_CB_PREFIX = "cat:"
 CATALOG_ECONOMY_KEY = "_economy"
 CATALOG_WEAPONS_KEY = "_weapons"
 
-# Standardized balanced weapon classes (HP baseline: 10 + Тел*2 = 6..18 HP; Reaction: -2..+4)
+# Standardized balanced weapon classes (HP baseline: 16 + Тел*2 = 12..24 HP; Reaction: -2..+4)
 WEAPON_STANDARDS: tuple[tuple[str, str, str, str, str, str], ...] = (
     # (name, accuracy, damage, ammo/burst, price_range, role_note)
     (
@@ -2559,10 +2754,12 @@ CRAFT_RECIPES: dict[
 
 def get_item_material_units(it: InventoryItem) -> dict[str, int]:
     """Return per-unit crafting material yields for an InventoryItem (with aliases)."""
-    if not it.tags:
+    if not it.tags or it.slot == "bullets":
         return {}
     low_tags = {str(t).strip().lstrip("#").lower() for t in it.tags}
-    is_consumable_tag = bool(low_tags & {"еда", "вода", "спирт", "стимулятор"})
+    is_consumable_tag = bool(low_tags & {"еда", "вода", "спирт", "стимулятор"}) or (
+        it.slot in ("medkit", "stim") and "инструмент" not in low_tags
+    )
     if is_consumable_tag and it.slot not in ("weapon", "armor", "helmet") and "инструмент" not in low_tags:
         mult = 1
     else:
@@ -2859,8 +3056,8 @@ def boost_burst_damage_expr(damage_expr: str) -> str:
 
 
 def boost_headshot_damage_expr(damage_expr: str) -> str:
-    """Add +3 precision damage bonus for aimed headshots (balanced vs burst/auto)."""
-    return apply_damage_bonus(damage_expr, 3)
+    """Add +1 precision damage bonus for aimed headshots (paired with -1 КЗ on infantry)."""
+    return apply_damage_bonus(damage_expr, 1)
 
 
 def apply_damage_bonus(damage_expr: str, bonus: int) -> str:
@@ -3624,16 +3821,22 @@ def _armor_protects_injury_part(equipment_items: tuple[InventoryItem, ...], part
         return True
     if part_key in ("lungs", "ribs", "abdomen", "lower_back", "shoulder") and has_body:
         return True
-    all_names = " ".join(it.name.lower() for it in equipment_items)
-    all_tags = {t.strip().lstrip("#").lower() for it in equipment_items for t in it.tags}
-    if zone == "arms" and (("перчат" in all_names or "наруч" in all_names or "щитк" in all_names) or bool(all_tags & {"перчатки", "щитки"})):
+    armored_items = [
+        it
+        for it in equipment_items
+        if effective_armor_kz(it.armor_kz, it.durability, it.max_durability) > 0
+    ]
+    armored_names = " ".join(it.name.lower() for it in armored_items)
+    armored_tags = {t.strip().lstrip("#").lower() for it in armored_items for t in it.tags}
+    if zone == "arms" and (("перчат" in armored_names or "наруч" in armored_names or "щитк" in armored_names) or bool(armored_tags & {"перчатки", "щитки"})):
         return True
-    if zone == "legs" and (("наколен" in all_names or "щитк" in all_names or "берц" in all_names) or bool(all_tags & {"щитки", "наколенники"})):
+    if zone == "legs" and (("наколен" in armored_names or "щитк" in armored_names or "берц" in armored_names) or bool(armored_tags & {"щитки", "наколенники"})):
         return True
     if part_key == "jaw" and (
-        "маск" in all_names
-        or "забрал" in all_names
-        or "респиратор" in all_names
+        "маск" in armored_names
+        or "забрал" in armored_names
+        or "респиратор" in armored_names
+        or "противогаз" in armored_names
         or any(
             it.slot == "helmet"
             and effective_armor_kz(it.armor_kz, it.durability, it.max_durability) >= 5
@@ -6920,7 +7123,7 @@ class AttackStore:
             auto_c = int(fresh["auto_cost"]) if "auto_cost" in fresh.keys() else 8
             is_auto = cost >= auto_c and cost > 1 and not headshot
             is_burst = cost > 1 and not is_auto and not headshot
-            mode_mod = -4 if headshot else (-2 if is_auto else (-1 if is_burst else 0))
+            mode_mod = -5 if headshot else (-2 if is_auto else (-1 if is_burst else 0))
             reaction = updated_char.stats.get("Реакция", 0) if updated_char is not None else 0
             wpn_bonus = _extract_simple_weapon_bonus(weapon.attack_expr) or 0
             inj_atk = inj.atk_pen + (inj.aim_head_pen if headshot else 0) + (
@@ -9750,8 +9953,26 @@ def get_weapon_distance_mod(weapon: InventoryItem | None, dist: int) -> int:
     return 0
 
 
+def _is_melee_enemy_text(low_name: str, low_trait: str = "") -> bool:
+    return any(
+        kw in low_name or kw in low_trait
+        for kw in ("клинок", "когт", "дубин", "кулак", "рукопаш", "меч", "топор", "ближн", "нож", "мачете")
+    )
+
+
+def _is_mechanical_enemy(enemy: "EncounterEnemy") -> bool:
+    low_name = enemy.name.lower()
+    return any(kw in low_name for kw in ("дрон", "турель", "мех", "бот", "робот"))
+
+
 def _get_enemy_distance_mod(enemy: "EncounterEnemy", dist: int) -> int:
     low_name = enemy.name.lower()
+    if _is_melee_enemy_text(low_name, enemy.trait.lower()):
+        if dist <= 0:
+            return 1
+        if dist == 1:
+            return 0
+        return -3
     if any(kw in low_name for kw in ("дробовик",)):
         if dist <= 1:
             return 1
@@ -9981,43 +10202,119 @@ ENEMY_TEMPLATES: tuple[EnemyTemplate, ...] = (
 )
 
 # Trophy loot pools per enemy faction (no location attachment)
-_ENEMY_TROPHY_POOLS: dict[str, tuple[tuple[str, Rarity, str, int, tuple[str, ...]], ...]] = {
+_ENEMY_TROPHY_POOLS: dict[
+    str, tuple[tuple[str, Rarity, str, int, tuple[str, ...], dict[str, object]], ...]
+] = {
     "mercs": (
-        ("Потрёпанный магазин 5.45/5.56", Rarity.COMMON, "Б/у", 35, ("сталь", "оружейный_узел")),
-        ("Индивидуальный перевязочный пакет", Rarity.COMMON, "Целое", 40, ("медицина", "ткань")),
-        ("Тактические перчатки и подсумок", Rarity.COMMON, "Б/у", 45, ("кевлар", "ткань")),
-        ("Кевларовая бронепластина (целая)", Rarity.RARE, "Целое", 140, ("кевлар", "броня")),
-        ("Полевая аптечка ЧВК", Rarity.RARE, "Целое", 125, ("медицина", "стимулятор")),
-        ("Коллиматорный прицел ЧВК", Rarity.RARE, "Б/у", 155, ("оптика", "оружейный_узел")),
-        ("Штурмовой жилет ЧВК (КЗ 4)", Rarity.EPIC, "Б/у", 380, ("кевлар", "титан", "броня")),
-        ("Зашифрованный тактический планшет", Rarity.EPIC, "Рабочее", 340, ("электроника", "память")),
-        ("Глушитель и ЛЦУ спецназа", Rarity.LEGENDARY, "Отличное", 780, ("титан", "оптика", "оружейный_узел")),
+        (
+            "Потрёпанный магазин 5.45/5.56",
+            Rarity.COMMON,
+            "Б/у",
+            35,
+            ("сталь", "оружейный_узел"),
+            {"slot": "mag", "ammo": 0, "max_ammo": 30, "ammo_type": "5.56"},
+        ),
+        (
+            "Индивидуальный перевязочный пакет",
+            Rarity.COMMON,
+            "Целое",
+            40,
+            ("медицина", "ткань"),
+            {"slot": "medkit", "note": "+4 HP | Стаб. тяжёлую травму"},
+        ),
+        (
+            "Тактические перчатки и подсумок",
+            Rarity.COMMON,
+            "Б/у",
+            45,
+            ("кевлар", "ткань"),
+            {"slot": "clothing", "armor_def": "1 подсумок", "rig_slots": 1, "rig_items": [None]},
+        ),
+        ("Кевларовая бронепластина (целая)", Rarity.RARE, "Целое", 140, ("кевлар", "броня"), {}),
+        (
+            "Полевая аптечка ЧВК",
+            Rarity.RARE,
+            "Целое",
+            125,
+            ("медицина", "стимулятор"),
+            {"slot": "medkit", "note": "+6 HP | Лечит 1 лёгкую травму"},
+        ),
+        ("Коллиматорный прицел ЧВК", Rarity.RARE, "Б/у", 155, ("оптика", "оружейный_узел"), {}),
+        (
+            "Штурмовой жилет ЧВК (КЗ 4)",
+            Rarity.EPIC,
+            "Б/у",
+            380,
+            ("кевлар", "титан", "броня"),
+            {"slot": "armor", "armor_def": "КЗ 4", "armor_kz": 4, "durability": 10, "max_durability": 12},
+        ),
+        ("Зашифрованный тактический планшет", Rarity.EPIC, "Рабочее", 340, ("электроника", "память"), {}),
+        ("Глушитель и ЛЦУ спецназа", Rarity.LEGENDARY, "Отличное", 780, ("титан", "оптика", "оружейный_узел"), {}),
     ),
     "clones": (
-        ("Магазин STANAG 5.56 (30 патр.)", Rarity.COMMON, "Стандарт", 40, ("сталь", "оружейный_узел")),
-        ("Штатный ИПП Виши", Rarity.COMMON, "Целое", 38, ("медицина", "ткань")),
-        ("Тактическая гарнитура Виши", Rarity.COMMON, "Б/у", 50, ("электроника", "пластик")),
-        ("Карабин AR-15 (5.56, стандарт Виши)", Rarity.RARE, "Рабочее", 240, ("оружейный_узел", "сталь")),
-        ("Унифицированный жилет Виши (КЗ 3)", Rarity.RARE, "Б/у", 175, ("кевлар", "броня")),
-        ("Биометрический жетон Клона Виши", Rarity.RARE, "Целое", 110, ("электроника", "память")),
-        ("Прицел ACOG 4x (стандарт Виши)", Rarity.EPIC, "Отличное", 360, ("оптика", "оружейный_узел")),
+        (
+            "Магазин STANAG 5.56 (30 патр.)",
+            Rarity.COMMON,
+            "Стандарт",
+            40,
+            ("сталь", "оружейный_узел"),
+            {"slot": "mag", "ammo": 0, "max_ammo": 30, "ammo_type": "5.56"},
+        ),
+        (
+            "Штатный ИПП Виши",
+            Rarity.COMMON,
+            "Целое",
+            38,
+            ("медицина", "ткань"),
+            {"slot": "medkit", "note": "+4 HP | Стаб. тяжёлую травму"},
+        ),
+        ("Тактическая гарнитура Виши", Rarity.COMMON, "Б/у", 50, ("электроника", "пластик"), {}),
+        (
+            "Карабин AR-15 (5.56, стандарт Виши)",
+            Rarity.RARE,
+            "Рабочее",
+            240,
+            ("оружейный_узел", "сталь"),
+            {
+                "slot": "weapon",
+                "attack_expr": "+1",
+                "damage_expr": "1d8+1",
+                "ammo": 15,
+                "max_ammo": 30,
+                "ammo_type": "5.56",
+                "auto_cost": 8,
+                "allow_single": True,
+                "allow_burst": True,
+                "allow_auto": True,
+            },
+        ),
+        (
+            "Унифицированный жилет Виши (КЗ 3)",
+            Rarity.RARE,
+            "Б/у",
+            175,
+            ("кевлар", "броня"),
+            {"slot": "armor", "armor_def": "КЗ 3", "armor_kz": 3, "durability": 8, "max_durability": 9},
+        ),
+        ("Биометрический жетон Клона Виши", Rarity.RARE, "Целое", 110, ("электроника", "память"), {}),
+        ("Прицел ACOG 4x (стандарт Виши)", Rarity.EPIC, "Отличное", 360, ("оптика", "оружейный_узел"), {}),
     ),
     "drones": (
-        ("Повреждённый сервопривод", Rarity.COMMON, "Под разбор", 42, ("сталь", "механика")),
-        ("Промышленная аккумуляторная ячейка", Rarity.COMMON, "Б/у", 48, ("электроника", "энергия")),
-        ("Оптический сенсор дрона", Rarity.RARE, "Целое", 135, ("оптика", "электроника")),
-        ("Гиростабилизатор турели", Rarity.RARE, "Б/у", 150, ("механика", "сталь")),
-        ("Модуль наведения авто-бота", Rarity.EPIC, "Рабочее", 410, ("электроника", "нейрочип")),
-        ("Титановая пластина шасси", Rarity.EPIC, "Целое", 430, ("титан", "броня")),
+        ("Повреждённый сервопривод", Rarity.COMMON, "Под разбор", 42, ("сталь", "механика"), {}),
+        ("Промышленная аккумуляторная ячейка", Rarity.COMMON, "Б/у", 48, ("электроника", "энергия"), {}),
+        ("Оптический сенсор дрона", Rarity.RARE, "Целое", 135, ("оптика", "электроника"), {}),
+        ("Гиростабилизатор турели", Rarity.RARE, "Б/у", 150, ("механика", "сталь"), {}),
+        ("Модуль наведения авто-бота", Rarity.EPIC, "Рабочее", 410, ("электроника", "нейрочип"), {}),
+        ("Титановая пластина шасси", Rarity.EPIC, "Целое", 430, ("титан", "броня"), {}),
     ),
     "mechs": (
-        ("Оплавленный силовой кабель", Rarity.COMMON, "Под разбор", 38, ("медь", "проводка")),
-        ("Титановый крепёж сервопривода", Rarity.COMMON, "Целое", 44, ("титан", "крепёж")),
-        ("Осколок титановой брони меха", Rarity.RARE, "Под разбор", 160, ("титан", "сталь")),
-        ("Силовой гидравлический цилиндр", Rarity.RARE, "Б/у", 190, ("механика", "титан")),
-        ("Блок управления автопушкой", Rarity.EPIC, "Рабочее", 460, ("оружейный_узел", "электроника")),
-        ("Титановая бронеплита «Голиаф»", Rarity.EPIC, "Целое", 520, ("титан", "броня")),
-        ("Ядро микрореактора меха", Rarity.LEGENDARY, "Целое", 950, ("энергия", "титан", "электроника")),
+        ("Оплавленный силовой кабель", Rarity.COMMON, "Под разбор", 38, ("медь", "проводка"), {}),
+        ("Титановый крепёж сервопривода", Rarity.COMMON, "Целое", 44, ("титан", "крепёж"), {}),
+        ("Осколок титановой брони меха", Rarity.RARE, "Под разбор", 160, ("титан", "сталь"), {}),
+        ("Силовой гидравлический цилиндр", Rarity.RARE, "Б/у", 190, ("механика", "титан"), {}),
+        ("Блок управления автопушкой", Rarity.EPIC, "Рабочее", 460, ("оружейный_узел", "электроника"), {}),
+        ("Титановая бронеплита «Голиаф»", Rarity.EPIC, "Целое", 520, ("титан", "броня"), {}),
+        ("Ядро микрореактора меха", Rarity.LEGENDARY, "Целое", 950, ("энергия", "титан", "электроника"), {}),
     ),
 }
 
@@ -10451,8 +10748,12 @@ def generate_encounter(
     bosses = [t for t in pool if t.role == "boss"] or elites
 
     if comp == "auto":
-        if diff == "deadly":
-            comp = r.choice(["boss_guards", "solo", "squad"])
+        if budget < 1.25:
+            comp = r.choice(["solo", "squad"])
+        elif budget < 1.85:
+            comp = r.choice(["squad", "horde"])
+        elif diff == "deadly":
+            comp = r.choice(["boss_guards", "squad"]) if p_size >= 2 else r.choice(["boss_guards", "solo", "squad"])
         elif diff == "easy":
             comp = r.choice(["squad", "horde"]) if p_size > 1 else r.choice(["solo", "squad"])
         else:
@@ -10462,53 +10763,95 @@ def generate_encounter(
     hp_scale = 1.0
 
     if comp == "solo":
-        boss_pool = bosses if diff in ("hard", "deadly") or p_size >= 2 else (elites + regulars)
-        if p_size == 1 and diff == "easy":
-            boss_pool = minions + regulars
+        if budget >= 1.9:
+            boss_pool = bosses
+        elif budget >= 1.4:
+            boss_pool = elites + regulars
+        else:
+            boss_pool = [t for t in (minions + regulars) if t.power_cost <= budget + 0.2] or minions
         boss = r.choice(boss_pool)
         chosen_templates.append(boss)
-        hp_scale = max(0.75, min(2.5, budget / max(0.5, boss.power_cost)))
+        hp_scale = max(0.65, min(2.5, budget / max(0.5, boss.power_cost)))
     elif comp == "boss_guards":
-        boss = r.choice(bosses if diff in ("hard", "deadly") or p_size >= 2 else elites)
+        if budget >= 1.9:
+            b_pool = bosses
+        elif budget >= 1.35:
+            b_pool = elites
+        else:
+            b_pool = regulars
+        boss = r.choice([t for t in b_pool if t.power_cost <= budget * 1.15] or b_pool)
         chosen_templates.append(boss)
         remaining = budget - boss.power_cost
-        guard_pool = minions + regulars
+        guard_pool = minions + regulars + (elites if budget >= 3.0 else [])
         while remaining >= 0.45 and len(chosen_templates) < 6:
-            affordable = [g for g in guard_pool if g.power_cost <= remaining + 0.15]
+            slots_left = 6 - len(chosen_templates)
+            avg_need = remaining / max(1, slots_left)
+            cand_g = (elites + regulars) if (avg_need >= 1.25 and elites) else guard_pool
+            affordable = [g for g in cand_g if g.power_cost <= remaining + 0.12]
+            if not affordable:
+                affordable = [g for g in guard_pool if g.power_cost <= remaining + 0.15]
             if not affordable:
                 break
-            pick = r.choice(affordable)
+            pick = max(affordable, key=lambda x: x.power_cost) if (slots_left == 1 and remaining >= 1.1) else r.choice(affordable)
             chosen_templates.append(pick)
             remaining -= pick.power_cost
     elif comp == "horde":
         horde_pool = minions + [t for t in regulars if t.power_cost <= 1.05]
         remaining = budget
         while remaining >= 0.45 and len(chosen_templates) < 6:
-            affordable = [t for t in (horde_pool or pool) if t.power_cost <= remaining + 0.15]
+            affordable = [t for t in (horde_pool or pool) if t.power_cost <= remaining + 0.10]
             if not affordable:
                 break
             pick = r.choice(affordable)
             chosen_templates.append(pick)
             remaining -= pick.power_cost
         min_horde = 2 if budget < 1.3 else 3
-        if len(chosen_templates) < min_horde:
-            while len(chosen_templates) < min_horde:
-                chosen_templates.append(r.choice(minions))
-            hp_scale = 0.8
+        while len(chosen_templates) < min_horde and remaining >= 0.35:
+            m_pick = r.choice(minions)
+            chosen_templates.append(m_pick)
+            remaining -= m_pick.power_cost
+        if not chosen_templates:
+            chosen_templates.append(r.choice(minions))
     else:  # squad
-        target_count = 1 if (p_size == 1 and budget < 1.1) else max(2, min(6, 1 + p_size))
+        if p_size == 1 and budget < 1.15:
+            target_count = 1
+        elif budget >= 4.5:
+            target_count = 6
+        else:
+            target_count = max(2, min(6, 1 + p_size))
         remaining = budget
         while len(chosen_templates) < target_count and len(chosen_templates) < 6:
-            affordable = [t for t in (regulars + elites + minions) if t.power_cost <= remaining + 0.15]
+            slots_left = min(target_count, 6) - len(chosen_templates)
+            avg_need = remaining / max(1, slots_left)
+            if avg_need >= 1.4:
+                cand_pool = elites + regulars
+            elif avg_need >= 0.95:
+                cand_pool = regulars + elites + minions
+            else:
+                cand_pool = minions + regulars
+            affordable = [t for t in cand_pool if t.power_cost <= remaining + 0.10]
+            if not affordable:
+                affordable = [t for t in (minions + regulars + elites) if t.power_cost <= remaining + 0.15]
             if not affordable:
                 if not chosen_templates:
                     chosen_templates.append(r.choice(minions))
                 break
-            pick = r.choice(affordable)
+            pick = max(affordable, key=lambda x: x.power_cost) if (slots_left == 1 and remaining >= 1.1) else r.choice(affordable)
             chosen_templates.append(pick)
             remaining -= pick.power_cost
             if remaining < 0.35 and len(chosen_templates) >= 1:
                 break
+        while len(chosen_templates) < 6 and remaining >= 0.55:
+            affordable = [t for t in (elites + regulars + minions) if t.power_cost <= remaining + 0.12]
+            if not affordable:
+                break
+            pick = max(affordable, key=lambda x: x.power_cost) if len(chosen_templates) == 5 else r.choice(affordable)
+            chosen_templates.append(pick)
+            remaining -= pick.power_cost
+
+    total_cost = sum(t.power_cost for t in chosen_templates)
+    if total_cost > 0 and comp != "solo" and (total_cost < budget * 0.88 or total_cost > budget * 1.12):
+        hp_scale = max(0.65, min(2.5, budget / total_cost))
 
     # Number duplicate enemy names cleanly (#1, #2, ...)
     counts: dict[str, int] = {}
@@ -11985,7 +12328,7 @@ class EncounterStore:
             mode_name = "Авто"
         elif mode == "head":
             cost = 1 if (weapon and weapon.max_ammo > 0) else 0
-            mode_mod = -4
+            mode_mod = -5
             shots = 1
             dmg_expr = boost_headshot_damage_expr(base_dmg_expr)
             mode_name = "В голову"
@@ -11997,11 +12340,14 @@ class EncounterStore:
             mode_name = "Выстрел"
 
         if weapon is not None and weapon.max_ammo > 0 and cost > 0:
-            ok_ammo, msg_ammo, updated_char, _ = char_store.spend_weapon_ammo(
-                user_id, p.char_id, eq_idx, cost
-            )
-            if not ok_ammo or updated_char is None:
-                return False, msg_ammo, None, None
+            if weapon.ammo < cost:
+                return False, f"⚠️ Недостаточно патронов ({weapon.ammo}/{cost})!", None, None
+            if mode != "auto":
+                ok_ammo, msg_ammo, updated_char, _ = char_store.spend_weapon_ammo(
+                    user_id, p.char_id, eq_idx, cost
+                )
+                if not ok_ammo or updated_char is None:
+                    return False, msg_ammo, None, None
 
         is_melee = weapon is None or weapon.max_ammo <= 0
         sel_idx_pre = state.selected_idx
@@ -12011,7 +12357,7 @@ class EncounterStore:
         dist_val = get_combat_distance(p.position, target_pre.position if target_pre else 1)
         if is_melee and target_pre is not None:
             enemy_has_vanguard = any(e.is_alive and e.position == 0 for e in state.enemies)
-            if (target_pre.position > 0 and enemy_has_vanguard) or dist_val >= 3:
+            if (target_pre.position > 0 and enemy_has_vanguard) or dist_val >= 2:
                 return (
                     False,
                     "⚠️ Врага прикрывает Авангард или цель слишком далеко для ближнего боя! Подойдите вперёд.",
@@ -12091,6 +12437,7 @@ class EncounterStore:
             hits = 0
             misfired = False
             shots_done = 0
+            bullets_fired = 0
             crits_done = 0
             misfires_done = 0
             kills_done = 0
@@ -12120,6 +12467,7 @@ class EncounterStore:
                         part.jammed_weapons = (*part.jammed_weapons, eq_idx)
                     shot_notes.append("💥ОСЕЧКА (травма кисти): клин!" if hand_jam else "💥ОСЕЧКА (1): клин!")
                     break
+                bullets_fired += 1
                 if atk_res.is_d20_crit:
                     crits_done += 1
                 hit = atk_res.is_d20_crit or (not atk_res.is_d20_fumble and atk_res.total >= target_eva)
@@ -12129,8 +12477,8 @@ class EncounterStore:
                     if atk_res.is_d20_crit:
                         dmg_val += 2
                     kz_used = target.armor_kz
-                    if mode == "head" and not (target.role == "boss" and "Мех" in target.name):
-                        # Infantry heads are slightly less protected than torso armor
+                    if mode == "head" and not _is_mechanical_enemy(target):
+                        # Biological infantry heads are slightly less protected than torso armor
                         eff_override_kz = max(0, kz_used - 1)
                     else:
                         eff_override_kz = kz_used
@@ -12159,13 +12507,21 @@ class EncounterStore:
                         total_pb_loss += 1
                     shot_notes.append(f"{atk_res.total}&lt;{target_eva}: промах")
 
-            if mode == "auto" and target.is_alive:
+            if mode == "auto" and bullets_fired > 0 and target.is_alive:
                 target.suppressed = True
+
+            auto_ammo_to_spend = 0
+            ammo_note = ""
+            if mode == "auto" and weapon is not None and weapon.max_ammo > 0 and cost > 0:
+                per_shot = max(1, cost // max(1, shots))
+                auto_ammo_to_spend = min(cost, bullets_fired * per_shot + (1 if misfired else 0))
+                if auto_ammo_to_spend < cost:
+                    ammo_note = f" (патр. -{auto_ammo_to_spend}/{cost})"
 
             pb_info = f", -ПБ {total_pb_loss}" if total_pb_loss > 0 else ""
             state.combat_log.append(
                 f"🔫 <b>{html.escape(part.name)}</b> [{mode_name} • {html.escape(w_name)}] → "
-                f"<b>{html.escape(target.name)}</b>: " + ", ".join(shot_notes) + pb_info
+                f"<b>{html.escape(target.name)}</b>: " + ", ".join(shot_notes) + pb_info + ammo_note
             )
             if not target.is_alive:
                 kills_done += 1
@@ -12183,19 +12539,23 @@ class EncounterStore:
                 misfires=misfires_done,
                 kills=kills_done,
             )
-            text, kb = render_encounter_message(state, char_store)
-            alert = (
-                f"💥 Осечка! {w_name} заклинило!"
-                if misfired
-                else (
-                    f"🎯 {mode_name}: -{total_hp_dmg} HP ({target.name})"
-                    if hits > 0 and total_hp_dmg > 0
-                    else (f"🛡 Рикошет / стачивание ПБ ({target.name})" if hits > 0 else f"💨 Промах по {target.name}")
-                )
-            )
-            return True, alert, text, kb
+            text, kb = None, None
         finally:
             conn.close()
+        if mode == "auto" and auto_ammo_to_spend > 0:
+            char_store.spend_weapon_ammo(user_id, p.char_id, eq_idx, auto_ammo_to_spend)
+        fresh_state = self.get_encounter(encounter_id) or state
+        text, kb = render_encounter_message(fresh_state, char_store)
+        alert = (
+            f"💥 Осечка! {w_name} заклинило!"
+            if misfired
+            else (
+                f"🎯 {mode_name}: -{total_hp_dmg} HP ({target.name})"
+                if hits > 0 and total_hp_dmg > 0
+                else (f"🛡 Рикошет / стачивание ПБ ({target.name})" if hits > 0 else f"💨 Промах по {target.name}")
+            )
+        )
+        return True, alert, text, kb
 
     def reload_active_player_weapon(
         self,
@@ -12596,8 +12956,9 @@ class EncounterStore:
                 conn.close()
 
         # Enemy frontline AI positioning & weighted target selection (vanguard tanks more fire)
+        enemy_src = "melee" if _is_melee_enemy_text(low_ename, low_trait) else "ranged"
         new_enemy_pos = enemy.position
-        if any(kw in low_ename for kw in ("разведчик", "дробовик", "мех")):
+        if enemy_src == "melee" or any(kw in low_ename for kw in ("разведчик", "дробовик", "мех")):
             if new_enemy_pos > 0:
                 new_enemy_pos -= 1
         elif "снайпер" in low_ename:
@@ -12605,8 +12966,44 @@ class EncounterStore:
                 new_enemy_pos += 1
         enemy.position = new_enemy_pos
 
-        p_weights = [3 if p.position == 0 else (2 if p.position == 1 else 1) for p in alive_players]
-        target_p = r.choices(alive_players, weights=p_weights, k=1)[0]
+        if enemy_src == "melee":
+            has_p_vanguard = any(p.position == 0 for p in alive_players)
+            melee_pool = [
+                p
+                for p in alive_players
+                if get_combat_distance(enemy.position, p.position) <= 1
+                and (not has_p_vanguard or p.position == 0)
+            ]
+            if not melee_pool:
+                conn = self._connect()
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                    row = conn.execute(
+                        "SELECT * FROM encounters WHERE encounter_id = ?", (encounter_id,)
+                    ).fetchone()
+                    if row is None:
+                        conn.execute("ROLLBACK")
+                        return False, "Бой не найден.", None, None
+                    state = self._row_to_state(row)
+                    state.enemies[e_idx].suppressed = False
+                    state.enemies[e_idx].position = enemy.position
+                    state.combat_log.append(
+                        f"🏃 <b>{html.escape(enemy.name)}</b> сближается в Авангард (цель вне дистанции ближнего боя)."
+                    )
+                    bleed_updates = _advance_turn_and_check_victory(state)
+                    self._save_state(conn, state)
+                    conn.execute("COMMIT")
+                    _apply_bleed_updates(char_store, bleed_updates)
+                    text, kb = render_encounter_message(state, char_store)
+                    return True, f"🏃 {enemy.name} сближается!", text, kb
+                finally:
+                    conn.close()
+            p_pool = melee_pool
+        else:
+            p_pool = alive_players
+
+        p_weights = [3 if p.position == 0 else (2 if p.position == 1 else 1) for p in p_pool]
+        target_p = r.choices(p_pool, weights=p_weights, k=1)[0]
         e_dist = get_combat_distance(enemy.position, target_p.position)
         e_dist_mod = _get_enemy_distance_mod(enemy, e_dist)
         has_commander = any(
@@ -12626,14 +13023,6 @@ class EncounterStore:
         hit_summary = ""
         knockdown_cover = False
         target_inj = get_injury_debuffs(target_p.injuries)
-        enemy_src = (
-            "melee"
-            if any(
-                kw in low_ename or kw in low_trait
-                for kw in ("клинок", "когт", "дубин", "кулак", "рукопаш", "меч", "топор", "ближн")
-            )
-            else "ranged"
-        )
         if hit:
             dmg_val = max(1, roll_expression(enemy.damage_expr, rng=rng).total)
             if atk_res.is_d20_crit:
@@ -12928,7 +13317,7 @@ class EncounterStore:
         count = min(8, base_count + max(0, (state.party_size - 1) // 2))
 
         if state.resolved_faction == "mixed":
-            pool: list[tuple[str, Rarity, str, int, tuple[str, ...]]] = []
+            pool: list[tuple[str, Rarity, str, int, tuple[str, ...], dict[str, object]]] = []
             for fk in ("mercs", "drones", "mechs"):
                 pool.extend(_ENEMY_TROPHY_POOLS[fk])
         else:
@@ -12940,7 +13329,7 @@ class EncounterStore:
             Rarity.EPIC: max(4, 14 + loot_mod * 6),
             Rarity.LEGENDARY: max(1, 4 + max(0, loot_mod) * 3),
         }
-        weighted_items: list[tuple[str, Rarity, str, int, tuple[str, ...]]] = []
+        weighted_items: list[tuple[str, Rarity, str, int, tuple[str, ...], dict[str, object]]] = []
         for _ in range(count):
             available_tiers = list({it[1] for it in pool})
             w_list = [tier_weights.get(t, 10) for t in available_tiers]
@@ -12953,13 +13342,14 @@ class EncounterStore:
         )
         item_dicts = [
             {
+                **it_extra,
                 "name": it_name,
                 "rarity": it_rarity.value,
                 "condition": it_cond,
                 "price": it_price,
                 "tags": list(it_tags),
             }
-            for it_name, it_rarity, it_cond, it_price, it_tags in weighted_items
+            for it_name, it_rarity, it_cond, it_price, it_tags, it_extra in weighted_items
         ]
         drop_id = drop_store.create_drop(header_html, item_dicts)
 
@@ -13843,14 +14233,7 @@ def handle_callback_query(
                 updated_after_take = char_store.add_inventory_item(
                     user_id,
                     char.id,
-                    InventoryItem(
-                        name=str(claimed["name"]),
-                        qty=1,
-                        price=int(claimed.get("price", 0)),
-                        rarity=str(claimed.get("rarity", "")),
-                        condition=str(claimed.get("condition", "")),
-                        tags=tuple(str(t) for t in (claimed.get("tags") or ())),
-                    ),
+                    InventoryItem.from_dict({**claimed, "qty": 1}),
                 )
                 if updated_after_take is not None:
                     bp_lim = get_backpack_soft_limit(updated_after_take)

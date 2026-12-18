@@ -499,12 +499,12 @@ def test_cover_and_weapon_misfire(tmp_path) -> None:
     if cur.turn_order[cur.turn_pos].startswith("e:"):
         enc_store.execute_enemy_turn(st.encounter_id, char_store, rng=random.Random(3))
 
-    # 1. Take cover -> +3 evasion (from 12 to 15) until player's next turn
+    # 1. Take cover -> +2 evasion (from 12 to 14) until player's next turn
     ok_cov, _, t_cov, _ = enc_store.take_cover(st.encounter_id, 33, char_store)
     assert ok_cov and t_cov is not None and "Укрытие" in t_cov
     after_cov = enc_store.get_encounter(st.encounter_id)
     assert after_cov.participants[0].in_cover is True
-    assert after_cov.participants[0].evasion == 15
+    assert after_cov.participants[0].evasion == 14
 
     # Enemy acts -> turn returns to player -> cover automatically clears
     if after_cov.turn_order[after_cov.turn_pos].startswith("e:"):
@@ -910,11 +910,11 @@ def test_combat_injuries_bleed_cover_and_pouch_stabilization(tmp_path) -> None:
     ok_hs, msg_hs, _, _ = enc_store.player_weapon_attack(st.encounter_id, 303, "head", char_store, rng=random.Random(3))
     assert not ok_hs and "глаз" in msg_hs.lower()
 
-    # Take cover -> reduced bonus (+2 instead of +3): base 12 - 1 (lungs) = 11, +2 cover = 13
+    # Take cover -> reduced bonus (+1 instead of +2): base 12 - 1 (lungs) = 11, +1 cover = 12
     ok_cov, msg_cov, _, _ = enc_store.take_cover(st.encounter_id, 303, char_store)
-    assert ok_cov and "+2" in msg_cov
+    assert ok_cov and "+1" in msg_cov
     after_cov = enc_store.get_encounter(st.encounter_id)
-    assert after_cov.participants[0].evasion == 13
+    assert after_cov.participants[0].evasion == 12
 
     # Enemy turn advances back to player -> heavy lung injury ticks -1 HP at start of player's turn
     hp_before_tick = char_store.get_character(303, c.id).hp
@@ -1139,3 +1139,258 @@ def test_frontline_positions_distance_and_vanguard_cover(tmp_path):
     assert ok_hit
     _, kb = render_encounter_message(enc_store.get_encounter(st.encounter_id), char_store)
     assert kb is not None
+
+
+def test_combat_fixes_melee_range_tech_headshot_auto_ammo_and_trophies(tmp_path) -> None:
+    from characters import InventoryItem
+    from encounters import _is_mechanical_enemy
+
+    db_file = tmp_path / "fixes_enc.db"
+    char_store = CharacterStore(db_file)
+    enc_store = EncounterStore(db_file)
+    drop_store = LootDropStore(db_file)
+
+    c = char_store.create_character(
+        801,
+        "Оперативник",
+        stats={"Сила": 1, "Реакция": 3, "Интеллект": 1, "Харизма": 0, "Телосложение": 0},
+    )
+    knife = InventoryItem(name="Боевой нож", slot="weapon", attack_expr="+1", damage_expr="1d4+1")
+    rifle = InventoryItem(
+        name="Штурмовая винтовка",
+        slot="weapon",
+        attack_expr="+1",
+        damage_expr="1d8+1",
+        ammo=20,
+        max_ammo=30,
+        ammo_type="5.56",
+        auto_cost=8,
+        allow_single=True,
+        allow_burst=True,
+        allow_auto=True,
+    )
+    char_store.add_inventory_item(801, c.id, knife, bucket="equipment")
+    char_store.add_inventory_item(801, c.id, rifle, bucket="equipment")
+
+    st = enc_store.create_encounter(801, "easy", 1, "drones", "solo", rng=random.Random(1))
+    with enc_store._connect() as conn:
+        st.enemies = []
+        enc_store._save_state(conn, st)
+    enc_store.add_enemy_template(st.encounter_id, "drone_turret", rng=random.Random(2))
+    enc_store.toggle_participant(st.encounter_id, 801, char_store)
+    enc_store.start_combat(st.encounter_id, char_store, rng=random.Random(3))
+
+    cur = enc_store.get_encounter(st.encounter_id)
+    assert _is_mechanical_enemy(cur.enemies[0])
+
+    # 1. Melee at dist=2 (Rear pos 2 vs Vanguard pos 0) is blocked!
+    with enc_store._connect() as conn:
+        s_mod = enc_store.get_encounter(st.encounter_id)
+        s_mod.participants[0].position = 2
+        s_mod.enemies[0].position = 0
+        s_mod.turn_order = ["p:801", "e:0"]
+        s_mod.turn_pos = 0
+        enc_store._save_state(conn, s_mod)
+    enc_store.select_weapon(st.encounter_id, 801, 0, char_store)
+    ok_m2, msg_m2, _, _ = enc_store.player_weapon_attack(st.encounter_id, 801, "single", char_store)
+    assert not ok_m2 and "слишком далеко" in msg_m2
+
+    # 2. Auto instant misfire on shot 1 spends only 1 round (not 8) and does NOT apply suppression
+    class JamOnFirstRng(random.Random):
+        def randint(self, a: int, b: int) -> int:
+            return a
+
+    enc_store.select_weapon(st.encounter_id, 801, 1, char_store)
+    ok_jam, _, _, _ = enc_store.player_weapon_attack(
+        st.encounter_id, 801, "auto", char_store, rng=JamOnFirstRng()
+    )
+    assert ok_jam
+    after_jam = enc_store.get_encounter(st.encounter_id)
+    assert not after_jam.enemies[0].suppressed
+    c_after_jam = char_store.get_character(801, c.id)
+    assert c_after_jam.equipment_items[1].ammo == 19  # 20 - 1 (not 20 - 8)
+
+    # 3. Auto killing target on shot 1 spends only 2 rounds (not 8)
+    char_store.update_inventory_item(801, c.id, 1, bucket="equipment", ammo=20)
+    with enc_store._connect() as conn:
+        s_kill = enc_store.get_encounter(st.encounter_id)
+        s_kill.enemies[0].hp = 1
+        s_kill.enemies[0].armor_kz = 0
+        s_kill.participants[0].jammed_weapons = ()
+        s_kill.turn_order = ["p:801", "e:0"]
+        s_kill.turn_pos = 0
+        enc_store._save_state(conn, s_kill)
+
+    class AlwaysHitRng(random.Random):
+        def randint(self, a: int, b: int) -> int:
+            return b
+
+    ok_k, _, _, _ = enc_store.player_weapon_attack(
+        st.encounter_id, 801, "auto", char_store, rng=AlwaysHitRng()
+    )
+    assert ok_k
+    c_after_kill = char_store.get_character(801, c.id)
+    assert c_after_kill.equipment_items[1].ammo == 18  # 20 - 2
+
+    # 4. Trophy pool for clones produces real equippable AR-15 / armor / mag fields
+    st_cl = enc_store.create_encounter(801, "medium", 2, "clones", "squad", rng=random.Random(4))
+    enc_store.start_combat(st_cl.encounter_id, char_store, rng=random.Random(5))
+    for i in range(len(st_cl.enemies)):
+        enc_store.select_enemy(st_cl.encounter_id, i)
+        enc_store.damage_enemy(st_cl.encounter_id, "kill")
+    ok_d, _, _, _, _, _ = enc_store.spawn_loot_drop(st_cl.encounter_id, drop_store, rng=random.Random(6))
+    assert ok_d
+    from encounters import _ENEMY_TROPHY_POOLS
+
+    ar_entry = next(x for x in _ENEMY_TROPHY_POOLS["clones"] if "AR-15" in x[0])
+    ar_item = InventoryItem.from_dict({**ar_entry[5], "name": ar_entry[0], "price": ar_entry[3]})
+    assert ar_item.slot == "weapon" and ar_item.damage_expr == "1d8+1" and ar_item.max_ammo == 30
+
+
+def test_v2_2_hacking_mech_ejection_and_companion_drone(tmp_path) -> None:
+    from characters import InventoryItem
+
+    db_file = tmp_path / "v22_enc.db"
+    char_store = CharacterStore(db_file)
+    enc_store = EncounterStore(db_file)
+
+    c = char_store.create_character(
+        user_id=950,
+        name="ХакерМех",
+        stats={"Сила": 1, "Реакция": 2, "Интеллект": 3, "Харизма": 0, "Телосложение": 2},
+        credits=5000,
+    )
+    # Equip cyberdeck (RAM 4) + combat drone (4 charges) + light mech
+    char_store.add_inventory_item(
+        950,
+        c.id,
+        InventoryItem(name="Кибердека «Спарк»", slot="deck", attack_expr="+0", rig_slots=4),
+        bucket="equipment",
+    )
+    char_store.add_inventory_item(
+        950,
+        c.id,
+        InventoryItem(name="Боевой дрон «Оса»", slot="drone", rig_slots=4, note="combat"),
+        bucket="equipment",
+    )
+    char_store.install_mech_module(950, c.id, "ch_mech")
+    char_store.install_mech_module(950, c.id, "act_std")
+
+    st = enc_store.create_encounter(950, "easy", 1, "drones", "squad", rng=random.Random(1))
+    ok_j, _, _, _ = enc_store.toggle_participant(st.encounter_id, 950, char_store, in_mech=True)
+    assert ok_j
+    ok_s, _, _, _ = enc_store.start_combat(st.encounter_id, char_store, rng=random.Random(2))
+    assert ok_s
+
+    with enc_store._connect() as conn:
+        s_raw = enc_store.get_encounter(st.encounter_id)
+        s_raw.turn_order = ["p:950", "e:0"]
+        s_raw.turn_pos = 0
+        s_raw.enemies[0].hp = 20
+        s_raw.enemies[0].max_hp = 20
+        s_raw.enemies[0].armor_kz = 5
+        enc_store._save_state(conn, s_raw)
+
+    # Light mech cannot take cover
+    ok_cov, msg_cov, _, _ = enc_store.take_cover(st.encounter_id, 950, char_store)
+    assert not ok_cov and "лёгкий мех" in msg_cov.lower()
+
+    # Hack with ping_vuln (2 RAM) -> -2 evasion, -1 KZ; also triggers combat drone (charges 4 -> 3)
+    class HighRollRng(random.Random):
+        def randint(self, a: int, b: int) -> int:
+            return b
+
+    ok_h, _, _, _ = enc_store.hack_enemy(st.encounter_id, 950, "ping_vuln", char_store, rng=HighRollRng())
+    assert ok_h
+    after_h = enc_store.get_encounter(st.encounter_id)
+    assert after_h.participants[0].ram == 2
+    assert after_h.participants[0].drone_charges == 3
+    assert after_h.enemies[0].ping_vuln_cycles == 2  # nat 20 crit -> 2 cycles
+    assert after_h.enemies[0].effective_kz == 4
+
+    # Ejection test: set mech_hp=1, mech_kz=0 and force enemy hit >= 9 dmg -> excess >= 8 -> pilot takes min(4, excess//2) = 4 HP
+    with enc_store._connect() as conn:
+        s_ej = enc_store.get_encounter(st.encounter_id)
+        s_ej.participants[0].mech_hp = 1
+        s_ej.participants[0].mech_kz = 0
+        s_ej.participants[0].mech_pb = 0
+        s_ej.participants[0].drone_hp = 0
+        s_ej.enemies[0].damage_expr = "1d4+8"
+        s_ej.enemies[0].attack_bonus = 20
+        s_ej.turn_pos = 1
+        enc_store._save_state(conn, s_ej)
+
+    hp_before = enc_store.get_encounter(st.encounter_id).participants[0].hp
+    ok_e, _, _, _ = enc_store.execute_enemy_turn(st.encounter_id, char_store, rng=HighRollRng())
+    assert ok_e
+    after_ej = enc_store.get_encounter(st.encounter_id)
+    assert after_ej.participants[0].in_mech is False
+    assert after_ej.participants[0].mech_hp == 0
+    assert after_ej.participants[0].hp == hp_before - 4
+    assert after_ej.participants[0].suppressed is True
+
+
+def test_mech_catalog_restrictions_weapons_and_budget_flags(tmp_path) -> None:
+    from characters import get_mech_effective_stats
+
+    c_store = CharacterStore(db_path=tmp_path / "m_chars.db")
+    e_store = EncounterStore(db_path=tmp_path / "m_encs.db")
+    c = c_store.create_character(77, "Пилот", credits=5000)
+
+    # Exo restricts actuators, weapons, and ms_seal
+    ok_exo, _, c = c_store.install_mech_module(77, c.id, "ch_exo")
+    assert ok_exo and c is not None
+    ok_bad_act, _, _ = c_store.install_mech_module(77, c.id, "act_std")
+    assert not ok_bad_act
+    ok_bad_wpn, _, _ = c_store.install_mech_module(77, c.id, "mw_autocannon")
+    assert not ok_bad_wpn
+    ok_bad_seal, _, _ = c_store.install_mech_module(77, c.id, "ms_seal")
+    assert not ok_bad_seal
+    ok_sen, _, c = c_store.install_mech_module(77, c.id, "ms_sensors")
+    assert ok_sen and c is not None
+
+    # Upgrade to light mech + act_heavy (+4 HP, +4 PB) + ms_seal (KZ 9, +6 PB) + mw_autocannon
+    ok_m, _, c = c_store.install_mech_module(77, c.id, "ch_mech")
+    assert ok_m and c is not None
+    ok_h, _, c = c_store.install_mech_module(77, c.id, "act_heavy")
+    assert ok_h and c is not None
+    ok_s, _, c = c_store.install_mech_module(77, c.id, "ms_seal")
+    assert ok_s and c is not None
+    ok_w, _, c = c_store.install_mech_module(77, c.id, "mw_autocannon")
+    assert ok_w and c is not None
+
+    eff = get_mech_effective_stats(c)
+    assert eff is not None
+    assert eff["max_hp"] == 40  # 36 + 4 from act_heavy
+    assert eff["max_pb"] == 44  # 34 + 4 (act_heavy) + 6 (ms_seal)
+    assert eff["kz"] == 8       # 7 + 1 (ms_seal)
+
+    # Reroll + start_combat must NOT double-apply mech_budget_bonus
+    st = e_store.create_encounter(77, "easy 1 mercs")
+    ok_j, _, _, _ = e_store.toggle_participant(st.encounter_id, 77, c_store, in_mech=True)
+    assert ok_j
+    ok_r, _, _, _ = e_store.reroll_encounter(st.encounter_id, rng=random.Random(11))
+    assert ok_r
+    after_reroll = e_store.get_encounter(st.encounter_id)
+    assert after_reroll.applied_mech_bonus == 0.8
+    count_after_reroll = len(after_reroll.enemies)
+    ok_s_c, _, _, _ = e_store.start_combat(st.encounter_id, c_store, rng=random.Random(11))
+    assert ok_s_c
+    after_start = e_store.get_encounter(st.encounter_id)
+    assert len(after_start.enemies) == count_after_reroll
+
+    # Mounted mech weapon (-2) can fire & reload
+    with e_store._connect() as conn:
+        s2 = e_store.get_encounter(st.encounter_id)
+        s2.turn_order = ["p:77"]
+        s2.turn_pos = 0
+        s2.selected_weapon_idx = 0
+        s2.enemies[0].reaction = -5
+        e_store._save_state(conn, s2)
+    ok_atk, _, _, _ = e_store.player_weapon_attack(st.encounter_id, 77, "burst", c_store, rng=random.Random(5))
+    assert ok_atk
+    after_atk = e_store.get_encounter(st.encounter_id)
+    assert after_atk.participants[0].mech_ammo == 15  # 18 - 3 (burst)
+    ok_rel, _, _, _ = e_store.reload_active_player_weapon(st.encounter_id, 77, c_store)
+    assert ok_rel
+    assert e_store.get_encounter(st.encounter_id).participants[0].mech_ammo == 18
